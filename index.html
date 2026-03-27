@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>表情符號宇宙 - Emoji Universe</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#000; color:#fff; font-family:'Segoe UI',sans-serif; overflow:hidden; width:100vw; height:100vh; }
+#canvas { position:absolute; top:0; left:0; }
+#ui { position:absolute; top:0; left:0; width:100%; height:100%; }
+#hud, #message, #tooltip, #layer-title { pointer-events:none; }
+
+#hud { position:absolute; top:20px; left:20px; background:rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.18); border-radius:12px; padding:12px 16px; font-size:14px; }
+#energy-bar { position:absolute; bottom:30px; left:50%; transform:translateX(-50%); display:flex; gap:8px; background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.18); border-radius:20px; padding:10px 20px; pointer-events:all; }
+.energy-slot { font-size:24px; opacity:0.25; transition:opacity .4s,transform .4s; user-select:none; }
+.energy-slot.filled { opacity:1; transform:scale(1.15); }
+#message { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); font-size:14px; color:rgba(255,255,255,0.55); letter-spacing:2px; pointer-events:none; white-space:nowrap; }
+#tooltip { position:absolute; background:rgba(0,0,0,0.88); border:1px solid rgba(255,255,255,0.22); border-radius:8px; padding:8px 12px; font-size:13px; pointer-events:none; display:none; max-width:210px; text-align:center; line-height:1.55; }
+#layer-title { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:48px; font-weight:300; letter-spacing:8px; opacity:0; pointer-events:none; text-shadow:0 0 30px rgba(255,255,255,0.5); transition:opacity 1s; }
+#create-world-btn { position:absolute; bottom:100px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,#1a1a2e,#16213e); border:1px solid rgba(100,200,255,0.4); color:#fff; padding:12px 30px; border-radius:30px; font-size:16px; cursor:pointer; letter-spacing:3px; display:none; pointer-events:all; transition:all .3s; box-shadow:0 0 20px rgba(100,200,255,0.2); }
+#create-world-btn:hover { background:linear-gradient(135deg,#16213e,#0f3460); box-shadow:0 0 35px rgba(100,200,255,0.45); transform:translateX(-50%) scale(1.06); }
+
+/* 星球面板 */
+#planet-panel { position:absolute; right:0; top:0; width:300px; height:100%; background:rgba(4,0,18,0.93); border-left:1px solid rgba(255,255,255,0.12); padding:48px 24px 24px; overflow-y:auto; pointer-events:all; transform:translateX(100%); transition:transform .38s cubic-bezier(.4,0,.2,1); }
+#planet-panel.open { transform:translateX(0); }
+#panel-close { position:absolute; top:14px; right:14px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#fff; width:28px; height:28px; border-radius:50%; cursor:pointer; font-size:13px; pointer-events:all; }
+#panel-close:hover { background:rgba(255,255,255,0.18); }
+#panel-planet-emoji { font-size:72px; text-align:center; display:block; margin:8px 0 12px; filter:drop-shadow(0 0 16px var(--planet-color,#fff)); }
+#panel-planet-name { text-align:center; font-size:22px; font-weight:600; letter-spacing:3px; margin-bottom:4px; }
+#panel-origin { text-align:center; font-size:13px; color:rgba(255,255,255,0.5); margin-bottom:24px; }
+.stat-row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.07); font-size:13px; }
+.stat-label { color:rgba(255,255,255,0.5); }
+#panel-desc { margin:16px 0; font-size:13px; color:rgba(255,255,255,0.65); line-height:1.7; }
+#enter-civ-btn { width:100%; margin-top:20px; padding:12px; background:linear-gradient(135deg,rgba(100,60,200,0.4),rgba(60,120,200,0.4)); border:1px solid rgba(150,100,255,0.4); color:#fff; border-radius:8px; font-size:15px; cursor:pointer; letter-spacing:2px; transition:all .3s; }
+#enter-civ-btn:hover { background:linear-gradient(135deg,rgba(120,70,220,0.6),rgba(70,140,220,0.6)); box-shadow:0 0 20px rgba(120,80,255,0.3); }
+
+/* 返回 */
+#back-btn { position:absolute; top:20px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.65); border:1px solid rgba(255,255,255,0.2); color:#fff; padding:8px 22px; border-radius:20px; font-size:13px; cursor:pointer; letter-spacing:2px; display:none; pointer-events:all; transition:all .2s; }
+#back-btn:hover { background:rgba(255,255,255,0.12); }
+
+/* 文明完成 */
+#civ-complete { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(2,0,12,0.95); border:1px solid rgba(255,255,255,0.2); border-radius:18px; padding:44px 60px; text-align:center; display:none; pointer-events:all; z-index:10; }
+#civ-complete h2 { font-size:28px; font-weight:300; letter-spacing:6px; margin-bottom:10px; }
+#civ-complete p { font-size:14px; color:rgba(255,255,255,0.55); line-height:1.8; margin-bottom:24px; }
+#civ-continue-btn { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); color:#fff; padding:10px 30px; border-radius:20px; font-size:14px; cursor:pointer; letter-spacing:2px; }
+#civ-continue-btn:hover { background:rgba(255,255,255,0.2); }
+
+/* 暗影宇宙入口按鈕 */
+#shadow-portal-btn { position:absolute; top:20px; right:20px; background:linear-gradient(135deg,#1a0020,#2a0010); border:1px solid rgba(180,0,80,0.5); color:#fff; padding:10px 20px; border-radius:20px; font-size:13px; cursor:pointer; letter-spacing:2px; display:none; pointer-events:all; transition:all .3s; box-shadow:0 0 15px rgba(180,0,80,0.3); }
+#shadow-portal-btn:hover { box-shadow:0 0 30px rgba(220,0,100,0.55); transform:scale(1.05); }
+#shadow-portal-btn.pulse { animation:spulse 1.5s infinite; }
+@keyframes spulse { 0%,100%{box-shadow:0 0 15px rgba(180,0,80,0.3)} 50%{box-shadow:0 0 35px rgba(220,0,120,0.7)} }
+
+/* 淡入淡出覆蓋 */
+#fade-overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:#000; opacity:0; pointer-events:none; transition:opacity 0.6s; z-index:5; }
+
+/* 結局畫面 */
+#ending-screen { position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(0,0,5,0.96); display:none; pointer-events:all; z-index:20; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+#ending-screen.show { display:flex; }
+#ending-emojis { font-size:52px; letter-spacing:12px; margin-bottom:20px; animation:ehover 3s ease-in-out infinite; }
+@keyframes ehover { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+#ending-screen h1 { font-size:48px; font-weight:200; letter-spacing:12px; margin-bottom:16px; background:linear-gradient(135deg,#ffd700,#ff6b9d,#00ced1); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+#ending-screen p { font-size:15px; color:rgba(255,255,255,0.6); line-height:2; margin-bottom:32px; }
+#restart-btn { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.25); color:#fff; padding:12px 36px; border-radius:24px; font-size:14px; cursor:pointer; letter-spacing:3px; transition:all .3s; }
+#restart-btn:hover { background:rgba(255,255,255,0.18); }
+
+.float-text { position:absolute; font-size:32px; pointer-events:none; animation:floatUp 1.5s ease-out forwards; }
+@keyframes floatUp { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-80px) scale(1.6)} }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="ui">
+  <div id="hud">
+    <div>🌌 <span id="layer-name">起源層</span></div>
+    <div style="margin-top:4px;font-size:12px;color:rgba(255,255,255,0.5)"><span id="hud-sub">情緒能量：<span id="energy-count">0</span> / 7</span></div>
+  </div>
+  <div id="energy-bar"></div>
+  <div id="message">點擊情緒恆星，汲取能量</div>
+  <div id="tooltip"></div>
+  <div id="layer-title">起源層</div>
+  <button id="create-world-btn" onclick="startBigBang()">🌍 創造世界</button>
+  <button id="back-btn" onclick="goBack()">← 返回星系</button>
+  <button id="shadow-portal-btn" onclick="openShadowPortal()">🕳️ 暗影宇宙</button>
+
+  <div id="planet-panel">
+    <button id="panel-close" onclick="closePlanetPanel()">✕</button>
+    <span id="panel-planet-emoji">🌍</span>
+    <div id="panel-planet-name">未知星球</div>
+    <div id="panel-origin">起源：—</div>
+    <div id="panel-stats"></div>
+    <div id="panel-desc"></div>
+    <button id="enter-civ-btn" onclick="enterCivMode()">🏛️ 展開文明</button>
+  </div>
+
+  <div id="civ-complete">
+    <div style="font-size:56px;margin-bottom:16px">🎊</div>
+    <h2>文明達到頂峰</h2>
+    <p id="civ-complete-msg">文明已達頂峰</p>
+    <button id="civ-continue-btn" onclick="civContinue()">繼續探索</button>
+  </div>
+
+  <div id="fade-overlay"></div>
+
+  <div id="ending-screen">
+    <div id="ending-emojis">✨🌌❤️🌌✨</div>
+    <h1>宇宙和諧</h1>
+    <p>光明與黑暗達到平衡<br>情緒恆星的力量淨化了暗影<br>表情符號宇宙永恆長存</p>
+    <button id="restart-btn" onclick="location.reload()">🌱 重新開始</button>
+  </div>
+</div>
+
+<script>
+// ════════ 基礎 ════════
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+// roundRect polyfill（部分瀏覽器不支援）
+if (!ctx.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+    if(typeof r==='number') r=[r,r,r,r]; else if(!Array.isArray(r)) r=[0,0,0,0];
+    const [tl,tr,br,bl]=[r[0]||0,r[1]||r[0]||0,r[2]||r[0]||0,r[3]||r[0]||0];
+    this.moveTo(x+tl,y); this.lineTo(x+w-tr,y); this.quadraticCurveTo(x+w,y,x+w,y+tr);
+    this.lineTo(x+w,y+h-br); this.quadraticCurveTo(x+w,y+h,x+w-br,y+h);
+    this.lineTo(x+bl,y+h); this.quadraticCurveTo(x,y+h,x,y+h-bl);
+    this.lineTo(x,y+tl); this.quadraticCurveTo(x,y,x+tl,y);
+    this.closePath();
+  };
+}
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', () => { resize(); if(gameState==='origin') initEmotionStars(); if(gameState==='world') initPlanets(); });
+
+let gameState = 'origin'; // origin|bigbang|world|civilization|shadow
+let t = 0;
+
+// ════════ 工具 ════════
+const bgStars = Array.from({length:250}, () => ({ x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.3,alpha:Math.random()*0.6+0.3,phase:Math.random()*Math.PI*2,speed:Math.random()*0.014+0.003 }));
+function drawBgStars(tint) {
+  for (const s of bgStars) {
+    s.phase += s.speed;
+    const a = s.alpha*(0.55+0.45*Math.sin(s.phase));
+    ctx.beginPath(); ctx.arc(s.x*W, s.y*H, s.r, 0, Math.PI*2);
+    ctx.fillStyle = tint ? `rgba(180,80,80,${a*0.6})` : `rgba(255,255,255,${a})`;
+    ctx.fill();
+  }
+}
+
+let particles = [];
+function spawnParticles(x, y, color, count=16) {
+  for (let i=0;i<count;i++) { const a=(i/count)*Math.PI*2+Math.random()*0.4,spd=Math.random()*3.5+1; particles.push({x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,color,r:Math.random()*3+1,life:1}); }
+}
+function drawParticles() {
+  particles = particles.filter(p=>p.life>0);
+  for (const p of particles) { p.x+=p.vx; p.y+=p.vy; p.vx*=0.94; p.vy*=0.94; p.life-=0.028; const hex=Math.floor(p.life*255).toString(16).padStart(2,'0'); ctx.beginPath(); ctx.arc(p.x,p.y,p.r*p.life,0,Math.PI*2); ctx.fillStyle=p.color+hex; ctx.fill(); }
+}
+function spawnFloatText(x,y,emoji) {
+  const el=document.createElement('div'); el.className='float-text'; el.textContent=emoji; el.style.left=(x-16)+'px'; el.style.top=(y-20)+'px'; document.getElementById('ui').appendChild(el); setTimeout(()=>el.remove(),1600);
+}
+function showLayerTitle(text) { const el=document.getElementById('layer-title'); el.textContent=text; el.style.opacity='1'; setTimeout(()=>{ el.style.opacity='0'; },2200); }
+function fadeTransition(cb) { const ov=document.getElementById('fade-overlay'); ov.style.pointerEvents='all'; ov.style.opacity='1'; setTimeout(()=>{ cb(); ov.style.opacity='0'; setTimeout(()=>{ ov.style.pointerEvents='none'; },700); },650); }
+
+// ════════ 起源層 ════════
+const EMOTION_DEFS = [
+  {emoji:'😊',name:'喜悅',color:'#FFD700',desc:'溫暖的喜悅，宇宙的基石',   planetEmoji:'🌸',planetDesc:'大地覆滿花海，居民天生樂觀，陽光從不曾散去。'},
+  {emoji:'😢',name:'悲傷',color:'#4A90D9',desc:'深藍的悲傷，孕育同理心',   planetEmoji:'🌊',planetDesc:'海洋覆蓋九成地表，雨季長達數年，詩歌在此誕生。'},
+  {emoji:'😠',name:'憤怒',color:'#FF4444',desc:'熾熱的憤怒，驅動變革',     planetEmoji:'🌋',planetDesc:'火山密布，熔岩文明以鍛造為業，變革從不停歇。'},
+  {emoji:'😱',name:'恐懼',color:'#8B5CF6',desc:'紫色的恐懼，敬畏未知',     planetEmoji:'🌑',planetDesc:'永夜籠罩，居民以恐懼為力量，探索禁忌的深淵。'},
+  {emoji:'❤️',name:'愛',  color:'#FF6B9D',desc:'粉紅的愛，連結一切',       planetEmoji:'💝',planetDesc:'萬物以愛為紐帶，不同種族在此共融，從無戰爭。'},
+  {emoji:'🤔',name:'好奇',color:'#00CED1',desc:'青綠的好奇，探索宇宙',     planetEmoji:'🔭',planetDesc:'星圖覆蓋每一面牆，居民窮盡一生追問「為何」。'},
+  {emoji:'😌',name:'平靜',color:'#98FB98',desc:'靜謐的平靜，萬物歸源',     planetEmoji:'🌿',planetDesc:'森林靜謐，時間流速緩慢，智慧在此沉澱千年。'},
+  {emoji:'😤',name:'驕傲',color:'#FFA500',desc:'橙色的驕傲，文明之火',     planetEmoji:'👑',planetDesc:'金色宮殿林立，榮耀是最高信仰，競爭催生傑作。'},
+  {emoji:'🥺',name:'渴望',color:'#DDA0DD',desc:'紫藤的渴望，追尋意義',     planetEmoji:'🌙',planetDesc:'月光是唯一光源，居民以渴望為燃料，夢想永不熄。'},
+  {emoji:'😆',name:'狂喜',color:'#FFFF00',desc:'金黃的狂喜，超越極限',     planetEmoji:'⭐',planetDesc:'能量場肉眼可見，慶典永無止境，光速在此被突破。'},
+];
+const PLANET_NAMES = {喜悅:'歡耀星',悲傷:'淚海星',憤怒:'炎核星',恐懼:'暗淵星',愛:'心源星',好奇:'探知星',平靜:'靜謐星',驕傲:'榮耀星',渴望:'望歸星',狂喜:'極樂星'};
+
+let emotionStars=[], collected=[];
+const MAX_ENERGY=7;
+
+function initEmotionStars() {
+  const radius=Math.min(W,H)*0.3;
+  emotionStars=EMOTION_DEFS.map((def,i)=>{ const angle=(i/EMOTION_DEFS.length)*Math.PI*2; return {...def,phase:angle,orbitRadius:radius,orbitSpeed:(Math.random()*0.0003+0.0001)*(i%2===0?1:-1),x:W/2+Math.cos(angle)*radius,y:H/2+Math.sin(angle)*radius,size:36,pulsePhase:Math.random()*Math.PI*2,collected:false,hovered:false,fadeOut:0}; });
+}
+function updateOriginUI() {
+  const bar=document.getElementById('energy-bar'); bar.innerHTML='';
+  for (let i=0;i<MAX_ENERGY;i++) { const s=document.createElement('div'); s.className='energy-slot'+(i<collected.length?' filled':''); s.textContent=collected[i]?collected[i].emoji:'✦'; bar.appendChild(s); }
+  document.getElementById('energy-count').textContent=collected.length;
+  const btn=document.getElementById('create-world-btn'), msg=document.getElementById('message');
+  if (collected.length>=MAX_ENERGY) {
+    btn.style.display='none'; msg.textContent='情緒能量已蓄滿，宇宙即將誕生…';
+    setTimeout(()=>{ if(gameState==='origin') startBigBang(); }, 1500);
+  } else { btn.style.display='none'; msg.textContent=`還需汲取 ${MAX_ENERGY-collected.length} 顆情緒恆星的能量`; }
+}
+function drawOriginLayer() {
+  const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.75); bg.addColorStop(0,'#0a0015'); bg.addColorStop(1,'#000005'); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  drawBgStars(false);
+  ctx.beginPath(); ctx.arc(W/2,H/2,Math.min(W,H)*0.3,0,Math.PI*2); ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=1; ctx.setLineDash([4,8]); ctx.stroke(); ctx.setLineDash([]);
+  const cg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,70); cg.addColorStop(0,`rgba(180,120,255,${0.25+0.08*Math.sin(t*0.04)})`); cg.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(W/2,H/2,70,0,Math.PI*2); ctx.fill();
+  ctx.font=`${30+3*Math.sin(t*0.03)}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🌌',W/2,H/2);
+  for (const s of emotionStars) {
+    if (!s.collected) { s.phase+=s.orbitSpeed; s.x=W/2+Math.cos(s.phase)*s.orbitRadius; s.y=H/2+Math.sin(s.phase)*s.orbitRadius; }
+    else { s.fadeOut=Math.max(0,s.fadeOut-0.025); if(s.fadeOut<=0) continue; }
+    const scale=(s.hovered&&!s.collected?1.3:1)*(1+0.08*Math.sin(t*0.05+s.pulsePhase)), sz=s.size*scale;
+    if (!s.collected) { const glow=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,sz*1.9); glow.addColorStop(0,s.color+'40'); glow.addColorStop(1,'transparent'); ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(s.x,s.y,sz*1.9,0,Math.PI*2); ctx.fill(); }
+    ctx.globalAlpha=s.collected?s.fadeOut:1; ctx.font=`${sz}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(s.emoji,s.x,s.y); ctx.globalAlpha=1;
+  }
+  drawParticles();
+}
+
+let bigBang=false,bbPhase=0;
+function startBigBang() {
+  if(gameState!=='origin') return;
+  document.getElementById('create-world-btn').style.display='none';
+  document.getElementById('message').textContent='';
+  document.getElementById('tooltip').style.display='none';
+  document.getElementById('energy-bar').style.display='none';
+  // 直接進入世界層（跳過動畫）
+  gameState='world';
+  enterWorldLayer();
+}
+function drawBigBang() {
+  drawOriginLayer(); bbPhase+=0.012;
+  const maxR=Math.hypot(W,H),r=bbPhase*maxR*1.2,a=Math.max(0,1-bbPhase*0.72);
+  [[r,'rgba(200,140,255,',3],[bbPhase>0.15?(bbPhase-0.15)*maxR*1.2:null,'rgba(100,200,255,',2],[bbPhase>0.3?(bbPhase-0.3)*maxR*1.2:null,'rgba(255,200,100,',1.5]].forEach(([rr,col,lw])=>{ if(!rr) return; const aa=Math.max(0,1-(rr/(maxR*1.2))*0.72); ctx.beginPath(); ctx.arc(W/2,H/2,rr,0,Math.PI*2); ctx.strokeStyle=col+aa+')'; ctx.lineWidth=lw; ctx.stroke(); });
+  for (let i=0;i<collected.length;i++) { const ang=(i/collected.length)*Math.PI*2+bbPhase*2.5,er=Math.min(r*0.35,Math.min(W,H)*0.28); ctx.globalAlpha=a; ctx.font='28px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(collected[i].emoji,W/2+Math.cos(ang)*er,H/2+Math.sin(ang)*er); ctx.globalAlpha=1; }
+  if (bbPhase<0.3) { const fl=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,200*bbPhase*5); fl.addColorStop(0,`rgba(255,255,255,${(0.3-bbPhase)/0.3})`); fl.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=fl; ctx.beginPath(); ctx.arc(W/2,H/2,200*bbPhase*5,0,Math.PI*2); ctx.fill(); }
+  if (bbPhase>1.4) { bigBang=false; gameState='world'; enterWorldLayer(); }
+}
+
+// ════════ 世界層 ════════
+let planets=[], selectedPlanet=null, currentCivPlanet=null;
+function initPlanets() {
+  const count=collected.length,minR=Math.min(W,H)*0.1,maxR=Math.min(W,H)*0.42,step=count>1?(maxR-minR)/(count-1):0;
+  planets=collected.map((em,i)=>({emotion:em,name:PLANET_NAMES[em.name]||em.name+'星',planetEmoji:em.planetEmoji,planetDesc:em.planetDesc,color:em.color,orbitRadius:minR+i*step,orbitSpeed:(0.0009-i*0.00008)*(i%2===0?1:-1),phase:(i/count)*Math.PI*2,size:24+(i%3)*6,pulsePhase:Math.random()*Math.PI*2,hovered:false,x:0,y:0,hasMoon:i%3===0,moonPhase:Math.random()*Math.PI*2,hasRing:i%4===2,civCompleted:false,_civUnlocked:0}));
+}
+function enterWorldLayer() {
+  initPlanets(); document.getElementById('layer-name').textContent='世界層'; document.getElementById('hud-sub').innerHTML=`星球數：<strong>${planets.length}</strong>`; document.getElementById('energy-bar').style.display='none'; document.getElementById('message').textContent='點擊星球，探索情緒世界'; showLayerTitle('世界層'); checkShadowPortal();
+}
+function checkShadowPortal() {
+  const btn=document.getElementById('shadow-portal-btn');
+  if (gameState==='world' && planets.some(p=>p.civCompleted)) { btn.style.display='block'; btn.classList.add('pulse'); }
+  else { btn.style.display='none'; }
+}
+function drawWorldLayer() {
+  const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.8); bg.addColorStop(0,'#080010'); bg.addColorStop(0.5,'#020008'); bg.addColorStop(1,'#000003'); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  drawBgStars(false);
+  for (const p of planets) { ctx.beginPath(); ctx.arc(W/2,H/2,p.orbitRadius,0,Math.PI*2); ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=1; ctx.setLineDash([3,7]); ctx.stroke(); ctx.setLineDash([]); }
+  const sG=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,90); sG.addColorStop(0,`rgba(255,230,80,${0.35+0.1*Math.sin(t*0.03)})`); sG.addColorStop(0.5,'rgba(255,150,30,0.15)'); sG.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=sG; ctx.beginPath(); ctx.arc(W/2,H/2,90,0,Math.PI*2); ctx.fill();
+  ctx.font=`${30+2*Math.sin(t*0.04)}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🌟',W/2,H/2);
+  for (const p of planets) {
+    p.phase+=p.orbitSpeed; p.x=W/2+Math.cos(p.phase)*p.orbitRadius; p.y=H/2+Math.sin(p.phase)*p.orbitRadius;
+    const isSel=selectedPlanet===p,scale=(p.hovered||isSel?1.35:1)*(1+0.06*Math.sin(t*0.05+p.pulsePhase)),sz=p.size*scale;
+    const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sz*2.2); glow.addColorStop(0,p.color+(isSel?'60':'35')); glow.addColorStop(1,'transparent'); ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(p.x,p.y,sz*2.2,0,Math.PI*2); ctx.fill();
+    if (p.hasRing) { ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(0.4); ctx.scale(1,0.35); ctx.beginPath(); ctx.arc(0,0,sz*1.7,0,Math.PI*2); ctx.strokeStyle=p.color+'55'; ctx.lineWidth=3; ctx.stroke(); ctx.restore(); }
+    if (isSel) { ctx.beginPath(); ctx.arc(p.x,p.y,sz*1.6,0,Math.PI*2); ctx.strokeStyle=p.color+'bb'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]); }
+    if (p.civCompleted) { ctx.font='14px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('✨',p.x+sz*0.85,p.y-sz*0.85); }
+    ctx.font=`${sz}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.planetEmoji,p.x,p.y);
+    if (p.hasMoon) { p.moonPhase+=0.015; ctx.font='11px serif'; ctx.fillText('🌙',p.x+Math.cos(p.moonPhase)*(sz+14),p.y+Math.sin(p.moonPhase)*(sz+14)*0.5); }
+    if (p.hovered||isSel) { ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.beginPath(); ctx.roundRect(p.x-40,p.y-sz-28,80,20,4); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.name,p.x,p.y-sz-18); }
+  }
+  drawParticles();
+}
+function openPlanetPanel(planet) {
+  selectedPlanet=planet; document.getElementById('panel-planet-emoji').textContent=planet.planetEmoji; document.getElementById('panel-planet-emoji').style.setProperty('--planet-color',planet.color); document.getElementById('panel-planet-name').textContent=planet.name; document.getElementById('panel-origin').textContent=`起源情緒：${planet.emotion.emoji} ${planet.emotion.name}`; document.getElementById('panel-desc').textContent=planet.planetDesc;
+  const age=Math.floor(Math.random()*4000+500),climate={喜悅:'溫暖晴朗',悲傷:'多雨潮濕',憤怒:'高溫乾燥',恐懼:'極寒永夜',愛:'溫和宜人',好奇:'多變無常',平靜:'四季如春',驕傲:'炎熱乾燥',渴望:'月光常照',狂喜:'能量爆發'};
+  const u=planet._civUnlocked||0;
+  document.getElementById('panel-stats').innerHTML=`<div class="stat-row"><span class="stat-label">星球年齡</span><span class="stat-value">${age} 億年</span></div><div class="stat-row"><span class="stat-label">氣候</span><span class="stat-value">${climate[planet.emotion.name]||'未知'}</span></div><div class="stat-row"><span class="stat-label">文明階段</span><span class="stat-value">${u>=6?'🌟 頂峰':u>=4?'🏛️ 帝國':u>=2?'⚔️ 古代':u>=1?'🌱 原始':'🌫️ 荒蠻'}</span></div><div class="stat-row"><span class="stat-label">文明節點</span><span class="stat-value">${u}/6</span></div>`;
+  document.getElementById('planet-panel').classList.add('open');
+}
+function closePlanetPanel() { document.getElementById('planet-panel').classList.remove('open'); selectedPlanet=null; }
+// panel-close uses onclick="closePlanetPanel()" directly
+
+// ════════ 文明樹 ════════
+const CIV_TREES = {
+  喜悅:[{emoji:'🏕️',name:'歡樂聚落',desc:'以喜悅為基，誕生第一個村莊',cost:0},{emoji:'🎪',name:'慶典廣場',desc:'節慶凝聚人心，人口成長加快',cost:15},{emoji:'🌾',name:'陽光農場',desc:'豐收帶來充裕食物，糧食永不匱乏',cost:15},{emoji:'🎵',name:'音樂殿堂',desc:'音樂成為文明核心，影響周邊星球',cost:40},{emoji:'🏪',name:'歡樂市集',desc:'貿易帶來笑聲，財富開始積累',cost:40},{emoji:'🌈',name:'樂土帝國',desc:'喜悅征服整片大陸，宇宙永沐陽光',cost:100}],
+  悲傷:[{emoji:'🏕️',name:'淚水聚落',desc:'在悲傷中相互慰藉，建立第一個家',cost:0},{emoji:'📜',name:'詩歌學院',desc:'以文字承載心中苦痛，詩篇流傳千年',cost:15},{emoji:'⛩️',name:'哭泣神廟',desc:'以淚水祭祀深海神靈，求得心靈平靜',cost:15},{emoji:'🎼',name:'悲鳴交響',desc:'悲傷化為最美旋律，感動宇宙靈魂',cost:40},{emoji:'🌊',name:'深淵儀式',desc:'潮水帶走痛苦，留下無盡智慧',cost:40},{emoji:'👁️',name:'悲劇王朝',desc:'以悲憫之心統治世界，理解一切苦難',cost:100}],
+  憤怒:[{emoji:'🏕️',name:'烈焰聚落',desc:'憤怒的火焰照亮黑暗，誕生第一個定居點',cost:0},{emoji:'⚔️',name:'武士學堂',desc:'以憤怒為力量，鍛鍊無敵戰士',cost:15},{emoji:'🔥',name:'熔岩鑄造',desc:'火山熔岩化為武器，技術突飛猛進',cost:15},{emoji:'🏯',name:'戰爭要塞',desc:'堅不可摧的堡壘，抵禦一切入侵',cost:40},{emoji:'💥',name:'革命風暴',desc:'憤怒引爆革命，舊秩序徹底崩潰',cost:40},{emoji:'🌋',name:'炎帝王朝',desc:'以憤怒統一大陸，變革改變了宇宙',cost:100}],
+  恐懼:[{emoji:'🏕️',name:'暗影聚落',desc:'在恐懼中聚集，黑暗中誕生了第一個家',cost:0},{emoji:'🔮',name:'神秘宗教',desc:'以恐懼敬畏未知，信仰誕生了秩序',cost:15},{emoji:'🕯️',name:'暗夜祭司',desc:'少數人掌握黑暗法術，守護聚落安全',cost:15},{emoji:'🌑',name:'禁忌魔法',desc:'探索恐懼的深淵，獲得危險的力量',cost:40},{emoji:'👁️‍🗨️',name:'恐懼審判',desc:'以恐懼維持秩序，沒有人敢違反律法',cost:40},{emoji:'🌌',name:'暗淵帝國',desc:'恐懼征服了宇宙，連星光也顫抖不止',cost:100}],
+  愛:[{emoji:'🏕️',name:'心源聚落',desc:'以愛為紐帶，不同種族共同建立家園',cost:0},{emoji:'🤝',name:'外交同盟',desc:'愛消除了隔閡，周邊文明成為盟友',cost:15},{emoji:'💌',name:'情書文化',desc:'文字傳遞愛意，文學在此蓬勃發展',cost:15},{emoji:'🌺',name:'和平聖地',desc:'戰爭在此絕跡，成為宇宙的中立地帶',cost:40},{emoji:'💞',name:'心靈共鳴',desc:'居民能感受彼此情緒，形成集體意識',cost:40},{emoji:'❤️‍🔥',name:'愛之宇宙',desc:'愛的能量傳遍星際，連黑暗都被融化',cost:100}],
+  好奇:[{emoji:'🏕️',name:'探索聚落',desc:'以問號為旗幟，永遠追問「為何」',cost:0},{emoji:'🔭',name:'觀星學院',desc:'仰望宇宙，繪製第一張星圖',cost:15},{emoji:'⚗️',name:'煉金工坊',desc:'以好奇心實驗萬物，發現新的元素',cost:15},{emoji:'🤖',name:'機械革命',desc:'發明取代了勞動，文明效率大幅提升',cost:40},{emoji:'🚀',name:'星際計畫',desc:'第一艘宇宙飛船準備啟航探索未知',cost:40},{emoji:'🌐',name:'知識帝國',desc:'掌握宇宙所有秘密，成為最古老的智慧',cost:100}],
+  平靜:[{emoji:'🏕️',name:'靜謐聚落',desc:'在寧靜的森林中，時間緩緩流淌',cost:0},{emoji:'🧘',name:'冥想道場',desc:'靜心修行，智慧在沉默中積累千年',cost:15},{emoji:'🌿',name:'自然共生',desc:'與大自然和諧共存，資源永不耗盡',cost:15},{emoji:'📿',name:'哲學聖典',desc:'智者著書立說，思想影響後世萬年',cost:40},{emoji:'🏯',name:'禪意王城',desc:'以平靜治國，百姓安居樂業無爭',cost:40},{emoji:'☯️',name:'無極帝國',desc:'平靜達到極致，成為宇宙的中心軸',cost:100}],
+  驕傲:[{emoji:'🏕️',name:'榮耀聚落',desc:'以驕傲為燃料，要建立最偉大的文明',cost:0},{emoji:'🏛️',name:'榮耀神殿',desc:'宏偉建築彰顯文明的偉大成就',cost:15},{emoji:'🎖️',name:'競技場',desc:'競爭催生傑作，最強者贏得榮耀',cost:15},{emoji:'👑',name:'帝王宮廷',desc:'唯一的君主統領一切，驕傲即法律',cost:40},{emoji:'🗡️',name:'征服遠征',desc:'以驕傲征服鄰國，帝國版圖不斷擴張',cost:40},{emoji:'🌟',name:'榮耀帝國',desc:'驕傲征服宇宙，名字刻在每顆星球上',cost:100}],
+  渴望:[{emoji:'🏕️',name:'渴望聚落',desc:'在月光下，渴望著更遠的地方',cost:0},{emoji:'🗺️',name:'探險隊',desc:'派遣探險者尋找傳說中的樂土',cost:15},{emoji:'🌙',name:'月神信仰',desc:'月亮是渴望的象徵，成為最高神靈',cost:15},{emoji:'⛵',name:'星際航海',desc:'以渴望為動力，駛向未知的星海',cost:40},{emoji:'💫',name:'夢境共鳴',desc:'居民共享夢境，渴望成為集體意志',cost:40},{emoji:'🌠',name:'渴望帝國',desc:'永恆的渴望推動文明超越宇宙邊界',cost:100}],
+  狂喜:[{emoji:'🏕️',name:'狂喜聚落',desc:'能量場在村莊上方閃爍，慶典永無止境',cost:0},{emoji:'🎭',name:'娛樂宮殿',desc:'歡樂是生活的核心，每天都是節日',cost:15},{emoji:'⚡',name:'能量核心',desc:'狂喜的能量成為動力，科技飛速發展',cost:15},{emoji:'🎆',name:'光速突破',desc:'以狂喜的能量打破物理極限',cost:40},{emoji:'🎇',name:'宇宙慶典',desc:'整個宇宙都被邀請參加這場盛宴',cost:40},{emoji:'✨',name:'極樂帝國',desc:'狂喜超越了時空，成為永恆的存在',cost:100}],
+};
+const CIV_EDGES=[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5]];
+const CIV_PARENTS={0:[],1:[0],2:[0],3:[1],4:[2],5:[3,4]};
+let civState=null;
+function initCivLayer(planet) { const defs=CIV_TREES[planet.emotion.name]||CIV_TREES['喜悅']; civState={planet,nodes:defs.map((n,i)=>({...n,id:i,unlocked:i===0,hovered:false,x:0,y:0})),pop:10,popRate:2,lastTime:performance.now()}; }
+function getCivNodePositions() { const cx=W*0.63,cy=H*0.5,dx=Math.min(W*0.13,130),dy=Math.min(H*0.175,125); return [{x:cx,y:cy-dy*1.55},{x:cx-dx,y:cy-dy*0.52},{x:cx+dx,y:cy-dy*0.52},{x:cx-dx,y:cy+dy*0.52},{x:cx+dx,y:cy+dy*0.52},{x:cx,y:cy+dy*1.55}]; }
+function isReachable(node) { if(node.unlocked) return false; return CIV_PARENTS[node.id].every(pid=>civState.nodes[pid].unlocked); }
+function isAffordable(node) { return isReachable(node)&&Math.floor(civState.pop)>=node.cost; }
+function updateCivPop() { const now=performance.now(),dt=(now-civState.lastTime)/1000; civState.lastTime=now; civState.popRate=Math.max(1,civState.nodes.filter(n=>n.unlocked).length*2); civState.pop+=civState.popRate*dt; }
+function drawCivPlanetSide() {
+  const px=W*0.2,py=H*0.42;
+  const glow=ctx.createRadialGradient(px,py,0,px,py,130); glow.addColorStop(0,civState.planet.color+'28'); glow.addColorStop(1,'transparent'); ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(px,py,130,0,Math.PI*2); ctx.fill();
+  ctx.font=`${58+4*Math.sin(t*0.03)}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(civState.planet.planetEmoji,px,py);
+  const ul=civState.nodes.filter(n=>n.unlocked&&n.id>0); for (let i=0;i<ul.length;i++) { const ang=(i/Math.max(ul.length,1))*Math.PI*2+t*0.006,rr=80+8*Math.sin(t*0.04+i); ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ul[i].emoji,px+Math.cos(ang)*rr,py+Math.sin(ang)*rr*0.55); }
+  ctx.fillStyle='#fff'; ctx.font='bold 17px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(civState.planet.name,px,py+72);
+  ctx.fillStyle='rgba(255,255,255,0.5)'; ctx.font='13px sans-serif'; ctx.fillText(`文明節點 ${civState.nodes.filter(n=>n.unlocked).length}/6`,px,py+95);
+  ctx.beginPath(); ctx.moveTo(W*0.38,H*0.08); ctx.lineTo(W*0.38,H*0.92); ctx.strokeStyle='rgba(255,255,255,0.07)'; ctx.lineWidth=1; ctx.stroke();
+}
+function drawCivTree() {
+  const positions=getCivNodePositions(); for (let i=0;i<civState.nodes.length;i++) { civState.nodes[i].x=positions[i].x; civState.nodes[i].y=positions[i].y; }
+  ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.font='13px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText('✦ 文明樹 ✦',W*0.63,H*0.06);
+  for (const [a,b] of CIV_EDGES) { const pa=positions[a],pb=positions[b],both=civState.nodes[a].unlocked&&civState.nodes[b].unlocked; const g=ctx.createLinearGradient(pa.x,pa.y,pb.x,pb.y); g.addColorStop(0,both?civState.planet.color+'99':'rgba(255,255,255,0.12)'); g.addColorStop(1,both?civState.planet.color+'55':'rgba(255,255,255,0.05)'); ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.strokeStyle=g; ctx.lineWidth=both?2.5:1.5; ctx.stroke(); }
+  const R=34;
+  for (const node of civState.nodes) {
+    const pos=positions[node.id],reach=isReachable(node),afford=isAffordable(node);
+    if (node.unlocked) { const ng=ctx.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,R*2.2); ng.addColorStop(0,civState.planet.color+'28'); ng.addColorStop(1,'transparent'); ctx.fillStyle=ng; ctx.beginPath(); ctx.arc(pos.x,pos.y,R*2.2,0,Math.PI*2); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,R,0,Math.PI*2); ctx.fillStyle=node.unlocked?civState.planet.color+'2a':reach?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.45)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,R,0,Math.PI*2);
+    if (node.unlocked) { ctx.strokeStyle=civState.planet.color; ctx.lineWidth=2.5; } else if (afford) { ctx.strokeStyle=`rgba(255,255,255,${0.5+0.4*Math.sin(t*0.12)})`; ctx.lineWidth=2; } else if (reach) { ctx.strokeStyle='rgba(255,255,255,0.22)'; ctx.lineWidth=1.5; } else { ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1; }
+    ctx.stroke();
+    ctx.globalAlpha=node.unlocked?1:reach?0.65:0.22; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(node.emoji,pos.x,pos.y); ctx.globalAlpha=1;
+    ctx.font=`${node.hovered?'12px':'11px'} sans-serif`; ctx.fillStyle=node.unlocked?'#fff':'rgba(255,255,255,0.38)'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(node.name,pos.x,pos.y+R+5);
+    if (!node.unlocked&&reach&&node.cost>0) { ctx.font='11px sans-serif'; ctx.fillStyle=afford?'#6fff6f':'rgba(255,90,90,0.85)'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(`👤${node.cost}`,pos.x,pos.y+R+20); }
+    if (node.hovered) { const desc=node.desc; ctx.font='12px sans-serif'; const tw=ctx.measureText(desc).width+20,th=32; const tx=Math.max(W*0.38+10,Math.min(W-tw-10,pos.x-tw/2)),ty=pos.y-R-46; ctx.fillStyle='rgba(0,0,0,0.88)'; ctx.beginPath(); ctx.roundRect(tx,ty,tw,th,6); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,0.12)'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(desc,tx+10,ty+th/2); }
+  }
+}
+function drawCivResources() { const bx=W*0.63,by=H*0.93; ctx.fillStyle='rgba(0,0,0,0.65)'; ctx.beginPath(); ctx.roundRect(bx-130,by-16,260,32,16); ctx.fill(); ctx.strokeStyle='rgba(255,255,255,0.1)'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(`👤 人口：${Math.floor(civState.pop)}  （+${civState.popRate.toFixed(1)}/秒）`,bx,by); }
+function drawCivilizationLayer() { updateCivPop(); const bg=ctx.createRadialGradient(W*0.2,H/2,0,W*0.2,H/2,Math.max(W,H)*0.7); bg.addColorStop(0,'#060012'); bg.addColorStop(1,'#000004'); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H); drawBgStars(false); drawCivPlanetSide(); drawCivTree(); drawCivResources(); drawParticles(); }
+function triggerCivComplete() {
+  civState.planet.civCompleted=true; civState.planet._civUnlocked=6;
+  for (let i=0;i<5;i++) setTimeout(()=>spawnParticles(W*0.63,H*0.5,civState.planet.color,30),i*200);
+  const ov=document.getElementById('civ-complete'); document.getElementById('civ-complete-msg').innerHTML=`${civState.planet.name} 的 <strong>${civState.nodes[5].name}</strong> 已建立<br>暗影宇宙的門扉即將開啟…`; ov.style.display='block';
+}
+function civContinue() { document.getElementById('civ-complete').style.display='none'; }
+
+// ════════ 文明/暗影 入口 ════════
+function enterCivMode() {
+  if (!selectedPlanet) return; currentCivPlanet=selectedPlanet; closePlanetPanel(); initCivLayer(currentCivPlanet); gameState='civilization';
+  document.getElementById('back-btn').style.display='block'; document.getElementById('shadow-portal-btn').style.display='none';
+  document.getElementById('message').textContent=''; document.getElementById('layer-name').textContent=currentCivPlanet.name; document.getElementById('hud-sub').innerHTML='文明樹'; showLayerTitle('文明樹'); canvas.style.cursor='default';
+}
+function goBack() {
+  if (gameState==='civilization') {
+    if (civState) currentCivPlanet._civUnlocked=civState.nodes.filter(n=>n.unlocked).length;
+    gameState='world'; document.getElementById('back-btn').style.display='none'; document.getElementById('layer-name').textContent='世界層'; document.getElementById('hud-sub').innerHTML=`星球數：<strong>${planets.length}</strong>`; document.getElementById('message').textContent='點擊星球，探索情緒世界'; checkShadowPortal(); if (currentCivPlanet) openPlanetPanel(currentCivPlanet);
+  } else if (gameState==='shadow') {
+    gameState='world'; document.getElementById('back-btn').style.display='none'; document.getElementById('layer-name').textContent='世界層'; document.getElementById('hud-sub').innerHTML=`星球數：<strong>${planets.length}</strong>`; document.getElementById('message').textContent='點擊星球，探索情緒世界'; checkShadowPortal();
+  }
+}
+
+// ════════ 暗影宇宙 ════════
+const SHADOW_DEFS = {
+  喜悅:{emoji:'😈',name:'腐敗的歡耀',color:'#cc2200',desc:'歡笑化為詛咒，快樂成了枷鎖',rate:0.08},
+  悲傷:{emoji:'💀',name:'絕望深淵', color:'#2244bb',desc:'悲傷淹沒一切，連希望也已沉沒',rate:0.12},
+  憤怒:{emoji:'🔥',name:'毀滅之核', color:'#ff2200',desc:'憤怒失控，正在摧毀整個星系',rate:0.25},
+  恐懼:{emoji:'👻',name:'永恆恐懼', color:'#5500aa',desc:'恐懼具現化，噩夢永不落幕',rate:0.18},
+  愛:  {emoji:'💔',name:'破碎之心', color:'#880044',desc:'愛化為執念，束縛取代了自由',rate:0.10},
+  好奇:{emoji:'🕳️',name:'知識詛咒', color:'#002299',desc:'知道太多的代價，理智已然崩潰',rate:0.15},
+  平靜:{emoji:'🌫️',name:'虛無之地', color:'#334455',desc:'平靜蛻變為空虛，存在失去了意義',rate:0.05},
+  驕傲:{emoji:'👹',name:'傲慢神魔', color:'#884400',desc:'驕傲成了暴政，一切臣服或消滅',rate:0.20},
+  渴望:{emoji:'🌀',name:'無盡渴求', color:'#5500aa',desc:'渴望吞噬自我，再多也永遠不夠',rate:0.14},
+  狂喜:{emoji:'💥',name:'失控能量', color:'#dd3300',desc:'狂喜超越承受極限，正在撕裂現實',rate:0.22},
+};
+
+let shadowPlanets=[], lightEnergy=0, lightEnergyMax=30, lastLightTime=0, gravParticles=[];
+
+function initShadowLayer() {
+  const count=collected.length, minR=Math.min(W,H)*0.12, maxR=Math.min(W,H)*0.44, step=count>1?(maxR-minR)/(count-1):0;
+  const civDone=planets.filter(p=>p.civCompleted).length;
+  lightEnergyMax=Math.max(30,civDone*40); lightEnergy=Math.min(lightEnergyMax,civDone*15); lastLightTime=performance.now();
+  shadowPlanets=collected.map((em,i)=>{
+    const sd=SHADOW_DEFS[em.name]||{emoji:'☠️',name:'未知暗影',color:'#440000',desc:'黑暗的未知',rate:0.1};
+    return {emotion:em,...sd,orbitRadius:minR+i*step,orbitSpeed:-(0.0007-i*0.00006),phase:(i/count)*Math.PI*2+(Math.PI/count),size:22+(i%3)*5,pulsePhase:Math.random()*Math.PI*2,hovered:false,x:0,y:0,corruption:40+Math.random()*30,purified:false,purifyFlash:0};
+  });
+}
+
+function updateLightEnergy() {
+  const now=performance.now(),dt=(now-lastLightTime)/1000; lastLightTime=now;
+  const civDone=planets.filter(p=>p.civCompleted).length;
+  lightEnergy=Math.min(lightEnergyMax,lightEnergy+civDone*1.5*dt);
+}
+
+function drawBlackHole() {
+  // 引力粒子
+  if (t%2===0) { const ang=Math.random()*Math.PI*2,r=Math.min(W,H)*(0.15+Math.random()*0.3); gravParticles.push({r,angle:ang,speed:0.018+Math.random()*0.015,life:1}); }
+  gravParticles=gravParticles.filter(p=>p.r>12);
+  for (const p of gravParticles) { p.angle+=p.speed*(1+0.5*(1-p.r/200)); p.r*=0.985; const px2=W/2+Math.cos(p.angle)*p.r,py2=H/2+Math.sin(p.angle)*p.r*0.85; ctx.beginPath(); ctx.arc(px2,py2,1.5,0,Math.PI*2); ctx.fillStyle=`rgba(180,40,80,${0.4*(p.r/200)})`; ctx.fill(); }
+  // 吸積盤
+  ctx.save(); ctx.translate(W/2,H/2); ctx.rotate(t*0.005); ctx.scale(1,0.28);
+  const dg=ctx.createRadialGradient(0,0,25,0,0,90); dg.addColorStop(0,'rgba(255,100,0,0.9)'); dg.addColorStop(0.4,'rgba(200,30,80,0.5)'); dg.addColorStop(1,'rgba(80,0,40,0)');
+  ctx.fillStyle=dg; ctx.beginPath(); ctx.arc(0,0,90,0,Math.PI*2); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(W/2,H/2); ctx.rotate(-t*0.003); ctx.scale(1,0.28);
+  const dg2=ctx.createRadialGradient(0,0,20,0,0,70); dg2.addColorStop(0,'rgba(255,150,0,0.7)'); dg2.addColorStop(1,'rgba(100,0,50,0)');
+  ctx.fillStyle=dg2; ctx.beginPath(); ctx.arc(0,0,70,0,Math.PI*2); ctx.fill(); ctx.restore();
+  // 事件視界
+  const bh=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,55); bh.addColorStop(0,'rgba(0,0,0,1)'); bh.addColorStop(0.7,'rgba(5,0,10,0.95)'); bh.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=bh; ctx.beginPath(); ctx.arc(W/2,H/2,55,0,Math.PI*2); ctx.fill();
+  ctx.font=`${22+2*Math.sin(t*0.06)}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🕳️',W/2,H/2);
+}
+
+function drawShadowPlanets() {
+  for (const p of shadowPlanets) {
+    if (!p.purified) { const dt2=0.016; p.corruption=Math.min(100,p.corruption+p.rate*dt2); }
+    p.phase+=p.orbitSpeed; p.x=W/2+Math.cos(p.phase)*p.orbitRadius; p.y=H/2+Math.sin(p.phase)*p.orbitRadius*0.9;
+    const scale=(p.hovered?1.3:1)*(1+0.07*Math.sin(t*0.05+p.pulsePhase)), sz=p.size*scale;
+    // 軌道
+    ctx.beginPath(); ctx.ellipse(W/2,H/2,p.orbitRadius,p.orbitRadius*0.9,0,0,Math.PI*2);
+    ctx.strokeStyle='rgba(120,0,40,0.12)'; ctx.lineWidth=1; ctx.setLineDash([2,6]); ctx.stroke(); ctx.setLineDash([]);
+    if (p.purified) {
+      // 淨化後：白色光暈
+      const pg=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sz*2.5); pg.addColorStop(0,'rgba(255,255,200,0.4)'); pg.addColorStop(1,'transparent'); ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(p.x,p.y,sz*2.5,0,Math.PI*2); ctx.fill();
+      ctx.font=`${sz}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('✨',p.x,p.y);
+      continue;
+    }
+    const danger=p.corruption>75;
+    const glowColor=danger?'rgba(255,0,0,':'rgba(150,0,60,';
+    const glowA=danger?0.35+0.15*Math.sin(t*0.15):0.2;
+    const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sz*2.4); glow.addColorStop(0,glowColor+glowA+')'); glow.addColorStop(1,'transparent'); ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(p.x,p.y,sz*2.4,0,Math.PI*2); ctx.fill();
+    // 腐蝕弧
+    const arcA=0.7+0.3*Math.sin(t*0.08);
+    ctx.beginPath(); ctx.arc(p.x,p.y,sz*1.6,-Math.PI/2,-Math.PI/2+(p.corruption/100)*Math.PI*2);
+    ctx.strokeStyle=`rgba(255,${danger?0:50},${danger?0:50},${arcA})`; ctx.lineWidth=3; ctx.stroke();
+    // 淨化閃光
+    if (p.purifyFlash>0) { ctx.globalAlpha=p.purifyFlash; const fl=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,sz*2); fl.addColorStop(0,'rgba(255,255,255,0.9)'); fl.addColorStop(1,'rgba(0,0,255,0)'); ctx.fillStyle=fl; ctx.beginPath(); ctx.arc(p.x,p.y,sz*2,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; p.purifyFlash=Math.max(0,p.purifyFlash-0.08); }
+    ctx.font=`${sz}px serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.emoji,p.x,p.y);
+    // 腐蝕率警告
+    if (danger) { ctx.font='11px sans-serif'; ctx.fillStyle='rgba(255,80,80,0.9)'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(`⚠ ${Math.floor(p.corruption)}%`,p.x,p.y+sz+5); }
+    // 懸停
+    if (p.hovered) { ctx.fillStyle='rgba(0,0,0,0.8)'; const lw=100; ctx.beginPath(); ctx.roundRect(p.x-lw/2,p.y-sz-52,lw,44,6); ctx.fill(); ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(p.name,p.x,p.y-sz-48); ctx.fillStyle='rgba(255,150,150,0.8)'; ctx.font='11px sans-serif'; ctx.fillText(`腐蝕：${Math.floor(p.corruption)}%`,p.x,p.y-sz-33); ctx.fillStyle=lightEnergy>=1?'#6fff6f':'rgba(255,80,80,0.8)'; ctx.fillText(lightEnergy>=1?`點擊淨化（✨1）`:'光明能量不足',p.x,p.y-sz-18); }
+  }
+}
+
+function drawShadowResources() {
+  const purified=shadowPlanets.filter(p=>p.purified).length,total=shadowPlanets.length;
+  const bx=W/2,by=H*0.93;
+  ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.beginPath(); ctx.roundRect(bx-170,by-16,340,32,16); ctx.fill(); ctx.strokeStyle='rgba(180,0,60,0.3)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='14px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(`✨ 光明能量：${Math.floor(lightEnergy)}/${lightEnergyMax}  ·  已淨化：${purified}/${total}`,bx,by);
+}
+
+function drawShadowLayer() {
+  updateLightEnergy();
+  const bg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.8); bg.addColorStop(0,'#150005'); bg.addColorStop(0.4,'#080003'); bg.addColorStop(1,'#000002'); ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  drawBgStars(true);
+  drawBlackHole();
+  drawShadowPlanets();
+  drawShadowResources();
+  drawParticles();
+}
+
+function purifyPlanet(planet,cx2,cy2) {
+  if (lightEnergy<1||planet.purified) return;
+  lightEnergy--; planet.corruption=Math.max(0,planet.corruption-10); planet.purifyFlash=1;
+  spawnParticles(cx2,cy2,'#aaddff',18); spawnFloatText(cx2,cy2,'✨');
+  if (planet.corruption<=0) {
+    planet.purified=true; planet.corruption=0;
+    for (let i=0;i<4;i++) setTimeout(()=>spawnParticles(cx2,cy2,'#ffffff',30),i*150);
+    spawnFloatText(cx2,cy2-20,'🌟');
+    if (shadowPlanets.every(p=>p.purified)) setTimeout(showEnding,1200);
+  }
+}
+
+function showEnding() { document.getElementById('ending-screen').classList.add('show'); }
+// restart-btn uses onclick="location.reload()" directly
+
+// 暗影宇宙入口
+function openShadowPortal() {
+  closePlanetPanel();
+  fadeTransition(()=>{
+    initShadowLayer(); gameState='shadow';
+    document.getElementById('back-btn').style.display='block';
+    document.getElementById('shadow-portal-btn').style.display='none';
+    document.getElementById('message').textContent='';
+    document.getElementById('layer-name').textContent='暗影宇宙';
+    document.getElementById('hud-sub').innerHTML='淨化暗影星球';
+    showLayerTitle('暗影宇宙');
+    canvas.style.cursor='default';
+  });
+}
+
+// ════════ 滑鼠互動 ════════
+document.addEventListener('mousemove',e=>{
+  if(e.target.closest('button,#planet-panel,#civ-complete,#ending-screen,#energy-bar')) return;
+  const tip=document.getElementById('tooltip');
+  if (gameState==='origin') {
+    let show=false;
+    for (const s of emotionStars) { s.hovered=Math.hypot(e.clientX-s.x,e.clientY-s.y)<42; if(s.hovered&&!s.collected){show=true;tip.style.display='block';tip.style.left=(e.clientX+15)+'px';tip.style.top=(e.clientY-44)+'px';tip.innerHTML=`<strong>${s.emoji} ${s.name}</strong><br><span style="color:rgba(255,255,255,0.6)">${s.desc}</span>`;} }
+    if(!show) tip.style.display='none'; canvas.style.cursor=emotionStars.some(s=>s.hovered&&!s.collected)?'pointer':'default';
+  } else if (gameState==='world') {
+    let hov=false; for (const p of planets) { p.hovered=Math.hypot(e.clientX-p.x,e.clientY-p.y)<p.size*1.4+8; if(p.hovered) hov=true; } canvas.style.cursor=hov?'pointer':'default'; tip.style.display='none';
+  } else if (gameState==='civilization'&&civState) {
+    const pos=getCivNodePositions(); let hov=false; for (let i=0;i<civState.nodes.length;i++) { civState.nodes[i].hovered=Math.hypot(e.clientX-pos[i].x,e.clientY-pos[i].y)<38; if(civState.nodes[i].hovered) hov=true; } canvas.style.cursor=hov?'pointer':'default'; tip.style.display='none';
+  } else if (gameState==='shadow') {
+    let hov=false; for (const p of shadowPlanets) { p.hovered=!p.purified&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<p.size*1.5+10; if(p.hovered) hov=true; } canvas.style.cursor=hov?'pointer':'default'; tip.style.display='none';
+  }
+});
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('button,#planet-panel,#civ-complete,#ending-screen')) return;
+  if (gameState==='origin') {
+    for (const s of emotionStars) { if(s.hovered&&!s.collected&&collected.length<MAX_ENERGY){s.collected=true;s.fadeOut=1;collected.push(s);spawnParticles(e.clientX,e.clientY,s.color,22);spawnFloatText(e.clientX,e.clientY,s.emoji);updateOriginUI();break;} }
+  } else if (gameState==='world') {
+    if(document.getElementById('planet-panel').contains(e.target)) return; let hit=false; for (const p of planets){if(p.hovered){openPlanetPanel(p);hit=true;break;}} if(!hit) closePlanetPanel();
+  } else if (gameState==='civilization'&&civState) {
+    const pos=getCivNodePositions(); for (let i=0;i<civState.nodes.length;i++){if(Math.hypot(e.clientX-pos[i].x,e.clientY-pos[i].y)<38){const node=civState.nodes[i];if(!node.unlocked&&isAffordable(node)){node.unlocked=true;civState.pop-=node.cost;spawnParticles(pos[i].x,pos[i].y,civState.planet.color,28);spawnFloatText(pos[i].x,pos[i].y,node.emoji);if(node.id===5)triggerCivComplete();}break;}}
+  } else if (gameState==='shadow') {
+    for (const p of shadowPlanets){if(p.hovered) { purifyPlanet(p,e.clientX,e.clientY); break;}}
+  }
+});
+
+// ════════ 主迴圈 ════════
+let lastError='';
+function draw() {
+  try {
+    ctx.clearRect(0,0,W,H);
+    if (gameState==='origin')        drawOriginLayer();
+    else if (gameState==='bigbang')  drawBigBang();
+    else if (gameState==='world')    drawWorldLayer();
+    else if (gameState==='civilization') drawCivilizationLayer();
+    else if (gameState==='shadow')   drawShadowLayer();
+  } catch(err) {
+    lastError=err.message+' (state:'+gameState+')';
+    ctx.fillStyle='rgba(0,0,0,0.85)'; ctx.fillRect(0,0,W,80);
+    ctx.fillStyle='#ff4444'; ctx.font='16px monospace'; ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText('ERROR: '+lastError,10,10);
+    ctx.fillStyle='#aaa'; ctx.font='13px monospace';
+    ctx.fillText('Press R to retry / 1=origin 2=world 3=civ 4=shadow',10,40);
+  }
+  t++; requestAnimationFrame(draw);
+}
+// 鍵盤快捷鍵（數字鍵切換層級，R 重繪）
+document.addEventListener('keydown',e=>{
+  if(e.key==='r'||e.key==='R') { lastError=''; return; }
+  if(e.key==='1') { gameState='origin'; initEmotionStars(); collected=[]; updateOriginUI(); showLayerTitle('起源層'); }
+  if(e.key==='2') {
+    // 快速進入世界層（自動填充7種情緒）
+    if(collected.length<MAX_ENERGY) { collected=[]; for(let i=0;i<MAX_ENERGY;i++) collected.push(EMOTION_DEFS[i]); }
+    gameState='world'; enterWorldLayer(); showLayerTitle('世界層');
+  }
+  if(e.key==='3'&&planets.length>0) { currentCivPlanet=planets[0]; initCivLayer(planets[0]); gameState='civilization'; document.getElementById('back-btn').style.display='block'; showLayerTitle('文明樹'); }
+  if(e.key==='4'&&collected.length>0) { initShadowLayer(); gameState='shadow'; document.getElementById('back-btn').style.display='block'; showLayerTitle('暗影宇宙'); }
+});
+function init() { initEmotionStars(); updateOriginUI(); showLayerTitle('起源層'); draw(); }
+init();
+</script>
+</body>
+</html>

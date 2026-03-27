@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌌 表情符號宇宙 — 遊戲流程圖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a1a;
+    color: #e0e0ff;
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.5em;
+    color: #ffe066;
+    margin-bottom: 4px;
+    text-shadow: 0 0 16px #ffe06688;
+  }
+  .subtitle {
+    text-align: center;
+    color: #8888cc;
+    margin-bottom: 20px;
+    font-size: 0.85em;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .tab-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid #4444aa;
+    background: #1a1a3a;
+    color: #aaaadd;
+    cursor: pointer;
+    transition: all .2s;
+    font-size: 0.85em;
+  }
+  .tab-btn.active, .tab-btn:hover {
+    background: #3333aa;
+    color: #fff;
+    border-color: #8888ff;
+    box-shadow: 0 0 8px #8888ff66;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── FLOW CONTAINERS ── */
+  .flow-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  /* ── NODE ── */
+  .node {
+    padding: 10px 18px;
+    border-radius: 10px;
+    text-align: center;
+    min-width: 180px;
+    max-width: 320px;
+    cursor: pointer;
+    user-select: none;
+    border: 1.5px solid transparent;
+    transition: transform .15s, box-shadow .15s;
+    position: relative;
+  }
+  .node:hover { transform: scale(1.04); box-shadow: 0 0 14px #8888ff66; }
+  .node .emoji { font-size: 1.3em; display: block; margin-bottom: 2px; }
+  .node .label { font-weight: bold; }
+  .node .desc { font-size: 0.78em; color: #aabbcc; margin-top: 2px; }
+
+  /* colours */
+  .n-start   { background:#1a2a1a; border-color:#44cc44; }
+  .n-pos     { background:#1a2010; border-color:#88cc44; }
+  .n-neg     { background:#1a0a1a; border-color:#aa44aa; }
+  .n-neutral { background:#101828; border-color:#4488cc; }
+  .n-boss    { background:#2a1010; border-color:#cc4444; }
+  .n-rebirth { background:#1a1a2a; border-color:#4444cc; }
+  .n-event   { background:#1a1a10; border-color:#aaaa44; }
+  .n-god     { background:#2a1a00; border-color:#ffaa00; }
+  .n-hidden  { background:#0a0a0a; border-color:#444466; }
+  .n-currency{ background:#1a1500; border-color:#ccaa00; }
+  .n-end     { background:#200020; border-color:#cc00cc; }
+
+  /* ── ARROW ── */
+  .arrow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .arrow-line { width: 2px; height: 22px; background: #4444aa; }
+  .arrow-head {
+    width: 0; height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid #4444aa;
+  }
+  .arrow-label {
+    font-size: 0.72em;
+    color: #6688bb;
+    margin: -4px 0;
+    background: #0a0a1a;
+    padding: 0 4px;
+  }
+
+  /* ── BRANCH ── */
+  .branch {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .branch-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .branch-label {
+    font-size: 0.72em;
+    color: #6688bb;
+    background: #0a0a1a;
+    border: 1px solid #333366;
+    border-radius: 6px;
+    padding: 2px 8px;
+    margin-bottom: 6px;
+  }
+
+  /* ── HORIZONTAL CONNECTOR ── */
+  .h-line {
+    height: 2px;
+    width: 100%;
+    max-width: 600px;
+    background: linear-gradient(to right, transparent, #4444aa 20%, #4444aa 80%, transparent);
+    margin: 4px 0;
+  }
+
+  /* ── DETAIL POPUP ── */
+  .detail-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #00000088;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .detail-overlay.open { display: flex; }
+  .detail-box {
+    background: #12122a;
+    border: 1.5px solid #6666cc;
+    border-radius: 14px;
+    padding: 20px 24px;
+    max-width: 420px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+    position: relative;
+  }
+  .detail-box h3 { color: #ffe066; margin-bottom: 10px; font-size: 1.1em; }
+  .detail-box p { color: #ccd; line-height: 1.6; font-size: 0.9em; margin-bottom: 6px; }
+  .detail-box ul { padding-left: 16px; color: #aabbcc; font-size: 0.88em; line-height: 1.7; }
+  .detail-close {
+    position: absolute; top: 10px; right: 14px;
+    cursor: pointer; color: #8888cc; font-size: 1.2em;
+  }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.78em;
+    margin: 2px;
+  }
+  .tag-pos { background:#1a3010; color:#88dd44; border:1px solid #44aa22; }
+  .tag-neg { background:#2a1020; color:#dd44aa; border:1px solid #aa2244; }
+  .tag-neu { background:#102030; color:#44aadd; border:1px solid #2266aa; }
+  .tag-rare{ background:#201500; color:#ffaa22; border:1px solid #aa6600; }
+
+  /* ── WORLD GRID ── */
+  .world-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .world-card {
+    background: #12122a;
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    border: 1px solid #2a2a5a;
+    transition: all .2s;
+  }
+  .world-card:hover { border-color: #6666cc; transform: translateY(-2px); }
+  .world-card .w-title { font-weight: bold; font-size: 0.9em; margin-bottom: 4px; }
+  .world-card .w-rule { font-size: 0.75em; color: #8899bb; }
+
+  .section-title {
+    text-align: center;
+    color: #8888ff;
+    font-size: 0.9em;
+    font-weight: bold;
+    letter-spacing: 1px;
+    margin: 6px 0 12px;
+    text-transform: uppercase;
+  }
+
+  /* level table */
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  th, td { padding: 6px 10px; border: 1px solid #2a2a5a; font-size: 0.82em; }
+  th { background: #1a1a3a; color: #aaaaff; }
+  tr:nth-child(even) td { background: #0d0d22; }
+
+  /* legend */
+  .legend {
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+    margin-bottom: 14px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 5px; font-size: 0.78em; color: #aaaacc;
+  }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+  }
+</style>
+</head>
+<body>
+
+<h1>🌌 表情符號宇宙 遊戲流程圖</h1>
+<p class="subtitle">點擊任意節點查看詳細說明 · 切換分頁查看不同系統</p>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('main')">🔄 主循環</button>
+  <button class="tab-btn" onclick="switchTab('levels')">⬆️ 等級系統</button>
+  <button class="tab-btn" onclick="switchTab('worlds')">🌍 世界總覽</button>
+  <button class="tab-btn" onclick="switchTab('boss')">👹 Boss 系統</button>
+  <button class="tab-btn" onclick="switchTab('rebirth')">♻️ Rebirth</button>
+  <button class="tab-btn" onclick="switchTab('currency')">💰 貨幣系統</button>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: MAIN LOOP ═══════════════════════════════════ -->
+<div class="tab-panel active" id="tab-main">
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#44cc44"></div>開始/結局</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#88cc44"></div>正面</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#aa44aa"></div>負面</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#cc4444"></div>Boss</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#4444cc"></div>Rebirth</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ffaa00"></div>神級</div>
+  </div>
+
+  <div class="flow-wrap">
+
+    <div class="node n-start" onclick="showDetail('start')">
+      <span class="emoji">🙂</span>
+      <div class="label">選擇起源表情</div>
+      <div class="desc">情緒恆星 · Lv.0</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">初始化角色</div><div class="arrow-head"></div></div>
+
+    <div class="node n-neutral" onclick="showDetail('element')">
+      <span class="emoji">🌌</span>
+      <div class="label">元素系統分類</div>
+      <div class="desc">9族元素 · 決定成長傾向</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <div class="node n-neutral" onclick="showDetail('worldSelect')">
+      <span class="emoji">🌍</span>
+      <div class="label">選擇世界</div>
+      <div class="desc">正面15 / 負面16 / 隱藏</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <!-- branch: pos / neg -->
+    <div class="h-line"></div>
+    <div class="branch">
+      <div class="branch-col">
+        <div class="branch-label">☀️ 正面世界</div>
+        <div class="node n-pos" onclick="showDetail('posWorld')">
+          <span class="emoji">😀</span>
+          <div class="label">正面世界探索</div>
+          <div class="desc">穩定收益 · 🪙💵 掉落</div>
+        </div>
+        <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+        <div class="node n-pos" onclick="showDetail('posReward')">
+          <span class="emoji">✨</span>
+          <div class="label">穩定獎勵</div>
+          <div class="desc">EXP · 🪙💵 · 技能點</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">🌑 負面世界</div>
+        <div class="node n-neg" onclick="showDetail('negWorld')">
+          <span class="emoji">😢</span>
+          <div class="label">負面世界探索</div>
+          <div class="desc">高風險 · 💵💎 掉落</div>
+        </div>
+        <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+        <div class="node n-event" onclick="showDetail('negEvent')">
+          <span class="emoji">⚠️</span>
+          <div class="label">風險事件</div>
+          <div class="desc">掉錢 · 通膨 · 賭場 · 崩壞</div>
+        </div>
+      </div>
+    </div>
+    <div class="h-line"></div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">累積 EXP</div><div class="arrow-head"></div></div>
+
+    <div class="node n-neutral" onclick="showDetail('levelup')">
+      <span class="emoji">⬆️</span>
+      <div class="label">升級 · 技能樹</div>
+      <div class="desc">Lv.0→2 原始 · 3→5 覺醒 · 6→9 進化 · 10 傳說</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <!-- branch: skill trees -->
+    <div class="h-line"></div>
+    <div class="branch">
+      <div class="branch-col">
+        <div class="branch-label">😃 Hope Tree</div>
+        <div class="node n-pos" onclick="showDetail('hopeTree')">
+          <span class="emoji">🌈</span>
+          <div class="label">正向技能樹</div>
+          <div class="desc">回復·淨化·共鳴·知識</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">😡 Rage Tree</div>
+        <div class="node n-neg" onclick="showDetail('rageTree')">
+          <span class="emoji">☄️</span>
+          <div class="label">暗影技能樹</div>
+          <div class="desc">蓄力·爆發·混亂·規則扭曲</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">🤔 Mind Tree</div>
+        <div class="node n-neutral" onclick="showDetail('mindTree')">
+          <span class="emoji">🧩</span>
+          <div class="label">中立技能樹</div>
+          <div class="desc">思考·解謎·路線切換</div>
+        </div>
+      </div>
+    </div>
+    <div class="h-line"></div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <div class="node n-boss" onclick="showDetail('boss')">
+      <span class="emoji">👹</span>
+      <div class="label">Boss 戰</div>
+      <div class="desc">Minor(Lv5) · World(Lv10) · Concept(Lv♾️)</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <!-- branch: win/lose -->
+    <div class="h-line"></div>
+    <div class="branch">
+      <div class="branch-col">
+        <div class="branch-label">✅ 勝利</div>
+        <div class="node n-pos" onclick="showDetail('bossWin')">
+          <span class="emoji">💎</span>
+          <div class="label">Boss 掉落</div>
+          <div class="desc">💎 核心晶幣 · 裝備 · 技能</div>
+        </div>
+        <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+        <div class="node n-neutral" onclick="showDetail('worldChange')">
+          <span class="emoji">🌀</span>
+          <div class="label">世界規則改變</div>
+          <div class="desc">解鎖新區域 / 事件</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">💀 失敗</div>
+        <div class="node n-neg" onclick="showDetail('bossDie')">
+          <span class="emoji">💀</span>
+          <div class="label">死亡懲罰</div>
+          <div class="desc">負面世界掉錢 · 回起點</div>
+        </div>
+        <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+        <div class="node n-neutral" onclick="showDetail('retry')">
+          <span class="emoji">🔄</span>
+          <div class="label">重試 or 逃跑</div>
+          <div class="desc">可使用 💳 維度幣撤退</div>
+        </div>
+      </div>
+    </div>
+    <div class="h-line"></div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">到達轉生條件？</div><div class="arrow-head"></div></div>
+
+    <div class="node n-rebirth" onclick="showDetail('rebirth')">
+      <span class="emoji">♻️</span>
+      <div class="label">Rebirth（轉生）</div>
+      <div class="desc">帶走世界痕跡 · 重生獲 RP</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <!-- branch: rebirth tiers -->
+    <div class="h-line"></div>
+    <div class="branch">
+      <div class="branch-col">
+        <div class="branch-label">Rebirth I～II</div>
+        <div class="node n-rebirth" onclick="showDetail('reb1')">
+          <span class="emoji">🔁</span>
+          <div class="label">初階轉生</div>
+          <div class="desc">保留技能 · 錢幣部分保留</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">Rebirth III～V</div>
+        <div class="node n-rebirth" onclick="showDetail('reb3')">
+          <span class="emoji">🌀</span>
+          <div class="label">中階轉生</div>
+          <div class="desc">Boss記憶 · ♾️碎片 · 裂縫事件</div>
+        </div>
+      </div>
+      <div class="branch-col">
+        <div class="branch-label">Rebirth VII+</div>
+        <div class="node n-god" onclick="showDetail('eternal')">
+          <span class="emoji">👑</span>
+          <div class="label">Eternal（永恆）</div>
+          <div class="desc">神級候選 · 自動生成神Boss</div>
+        </div>
+      </div>
+    </div>
+    <div class="h-line"></div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <div class="node n-hidden" onclick="showDetail('hidden')">
+      <span class="emoji">😶‍🌫️</span>
+      <div class="label">隱藏世界 / 反向宇宙</div>
+      <div class="desc">特殊條件觸發</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <div class="node n-god" onclick="showDetail('godLevel')">
+      <span class="emoji">♾️</span>
+      <div class="label">Lv.♾️ 神級態</div>
+      <div class="desc">🙂+♾️+™️→👑 · 改寫全部規則</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+
+    <div class="node n-end" onclick="showDetail('ending')">
+      <span class="emoji">🌌</span>
+      <div class="label">結局分歧</div>
+      <div class="desc">正向結局 / 暗影結局 / 真結局(♾️幣)</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: LEVELS ═══════════════════════════════════ -->
+<div class="tab-panel" id="tab-levels">
+  <div class="section-title">等級進化系統</div>
+  <table>
+    <tr>
+      <th>等級範圍</th><th>狀態</th><th>代表表情</th><th>解鎖能力</th><th>升級條件</th>
+    </tr>
+    <tr><td>Lv.0～2</td><td style="color:#88cc44">🟢 原始態</td><td>🙂 😢 😡</td><td>單獨存在，無合成</td><td>初始</td></tr>
+    <tr><td>Lv.3～5</td><td style="color:#4488ff">🔵 覺醒態</td><td>😇 😭 🤯</td><td>被動技能 · 世界微調</td><td>情緒連續 or 🎶共鳴</td></tr>
+    <tr><td>Lv.6～9</td><td style="color:#aa44ff">🟣 進化態</td><td>😎✨ 🧠 🌟</td><td>改寫世界規則 · NPC行為</td><td>🛠️工具族 + 🔢法則族</td></tr>
+    <tr><td>Lv.10</td><td style="color:#ff4444">🔴 傳說態</td><td>🥳 😈</td><td>世界事件必觸發 · 開關世界</td><td>🔟 + ✔️ + 🎵</td></tr>
+    <tr><td>Lv.♾️</td><td style="color:#ffaa00">⚫ 神級態</td><td>👑 ☄️ 🌌</td><td>改寫全部規則 · 一宇宙唯一</td><td>情緒 + ♾️ + 特定組合</td></tr>
+  </table>
+
+  <div style="height:16px"></div>
+  <div class="section-title">升級公式</div>
+  <div class="node n-neutral" style="max-width:380px;margin:0 auto 10px;padding:14px">
+    <div class="label">Level Up = 情緒連續度 × 資源 × 法則穩定度</div>
+    <div class="desc" style="margin-top:6px">RP（轉生點）= 上一輪最高 Lv × Boss 擊破數</div>
+  </div>
+
+  <div style="height:16px"></div>
+  <div class="section-title">隱藏升級路線</div>
+  <div class="world-grid">
+    <div class="world-card n-hidden" onclick="showDetail('lv8secret')">
+      <div class="w-title">😶‍🌫️ Lv.8</div>
+      <div class="w-rule">→ 可進入「未知世界」</div>
+    </div>
+    <div class="world-card n-hidden" onclick="showDetail('lv9secret')">
+      <div class="w-title">🙃 Lv.9</div>
+      <div class="w-rule">→ 正負宇宙翻轉</div>
+    </div>
+    <div class="world-card n-hidden" onclick="showDetail('lv10secret')">
+      <div class="w-title">🤔 Lv.10</div>
+      <div class="w-rule">→ 解鎖開發者模式</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: WORLDS ═══════════════════════════════════ -->
+<div class="tab-panel" id="tab-worlds">
+  <div class="section-title">☀️ 正面世界 ×15</div>
+  <div class="world-grid">
+    <div class="world-card" onclick="showDetail('w_pos1')"><div class="w-title">😀【誕生草原】</div><div class="w-rule">EXP+20% · 新手保護</div></div>
+    <div class="world-card" onclick="showDetail('w_pos2')"><div class="w-title">😃【歡笑丘陵】</div><div class="w-rule">🎶×2 · NPC多</div></div>
+    <div class="world-card" onclick="showDetail('w_pos3')"><div class="w-title">😄【希望平原】</div><div class="w-rule">回復+30% · CD-10%</div></div>
+    <div class="world-card" onclick="showDetail('w_pos4')"><div class="w-title">😁【自信高地】</div><div class="w-rule">攻擊+15%</div></div>
+    <div class="world-card" onclick="showDetail('w_pos5')"><div class="w-title">😆【能量瀑布】</div><div class="w-rule">行動回合+1 · 高速</div></div>
+    <div class="world-card" onclick="showDetail('w_pos6')"><div class="w-title">🥹【感動之森】</div><div class="w-rule">關鍵時刻自動回復</div></div>
+    <div class="world-card" onclick="showDetail('w_pos7')"><div class="w-title">😅【釋壓谷地】</div><div class="w-rule">失敗不觸發懲罰</div></div>
+    <div class="world-card" onclick="showDetail('w_pos8')"><div class="w-title">😂【狂喜劇場】</div><div class="w-rule">隨機Buff · 不可預測</div></div>
+    <div class="world-card" onclick="showDetail('w_pos9')"><div class="w-title">🤣【連鎖笑域】</div><div class="w-rule">連擊×2</div></div>
+    <div class="world-card" onclick="showDetail('w_pos10')"><div class="w-title">☺️【安寧庭園】</div><div class="w-rule">HP自動回復 · 無Boss</div></div>
+    <div class="world-card" onclick="showDetail('w_pos11')"><div class="w-title">😊【溫暖城邦】</div><div class="w-rule">交易+25% · 💰多</div></div>
+    <div class="world-card" onclick="showDetail('w_pos12')"><div class="w-title">😇【光輝聖域】</div><div class="w-rule">負面免疫1次</div></div>
+    <div class="world-card" onclick="showDetail('w_pos13')"><div class="w-title">🙂【平衡之環】</div><div class="w-rule">正負效果抵銷</div></div>
+    <div class="world-card" onclick="showDetail('w_pos14')"><div class="w-title">😉【巧思迷宮】</div><div class="w-rule">隱藏路線增加</div></div>
+    <div class="world-card" onclick="showDetail('w_pos15')"><div class="w-title">😌【終歇之島】</div><div class="w-rule">Rebirth成本-1</div></div>
+  </div>
+
+  <div style="height:16px"></div>
+  <div class="section-title">🌑 負面世界 ×16</div>
+  <div class="world-grid">
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg1')"><div class="w-title">😞【失落平原】</div><div class="w-rule">EXP-30% · Reb後+10%</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg2')"><div class="w-title">😔【記憶裂谷】</div><div class="w-rule">技能隨機鎖1個</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg3')"><div class="w-title">😟【不安都市】</div><div class="w-rule">Boss出現率+50%</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg4')"><div class="w-title">😕【混亂交叉點】</div><div class="w-rule">方向反轉 · 走不直</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg5')"><div class="w-title">🙁【孤獨海岸】</div><div class="w-rule">無NPC · 🤗效果×2</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg6')"><div class="w-title">☹️【低語洞窟】</div><div class="w-rule">🎵變干擾 · 需Lv.6</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg7')"><div class="w-title">😣【壓迫高原】</div><div class="w-rule">體力×2 · 力量技能</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg8')"><div class="w-title">😖【錯誤工廠】</div><div class="w-rule">🟰失效 · 科技+30%</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg9')"><div class="w-title">😫【疲勞沙漠】</div><div class="w-rule">CD×2 · 長戰鬥</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg10')"><div class="w-title">😩【崩潰邊界】</div><div class="w-rule">HP上限下降</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg11')"><div class="w-title">🥺【乞求庭園】</div><div class="w-rule">治療-50% · 選擇犧牲</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg12')"><div class="w-title">😢【淚雨之城】</div><div class="w-rule">持續掉HP · 🎶可轉回復</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg13')"><div class="w-title">😭【哀嚎深淵】</div><div class="w-rule">死亡觸發回音</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg14')"><div class="w-title">😤【壓抑機庫】</div><div class="w-rule">技能延遲 · 爆發×3</div></div>
+    <div class="world-card" style="border-color:#663366" onclick="showDetail('w_neg15')"><div class="w-title">😠【怒焰荒原】</div><div class="w-rule">攻+50% · 防-50%</div></div>
+    <div class="world-card" style="border-color:#990033" onclick="showDetail('w_neg16')"><div class="w-title">😡🤬【仇恨核心】</div><div class="w-rule">⚠️禁區 · 需Reb≥3</div></div>
+  </div>
+
+  <div style="height:16px"></div>
+  <div class="section-title">⚫ 隱藏世界</div>
+  <div class="world-grid">
+    <div class="world-card n-hidden"><div class="w-title">😶‍🌫️【空白世界】</div><div class="w-rule">Lv.8解鎖</div></div>
+    <div class="world-card n-hidden"><div class="w-title">🙃【反向宇宙】</div><div class="w-rule">Lv.9翻轉</div></div>
+  </div>
+
+  <div style="height:12px"></div>
+  <div class="node n-neutral" style="max-width:480px;margin:0 auto;padding:12px">
+    <div class="label">⚖️ 世界鏡像規則</div>
+    <div class="desc" style="margin-top:6px;line-height:1.8">
+      連續通關「正→負→正」→ 進化事件<br>
+      連續通關 3 個負面 → 解鎖「反轉事件」<br>
+      偏向單一陣營 → 世界極端化<br>
+      負面世界通關數 → 提升 Rebirth 上限
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: BOSS ═══════════════════════════════════ -->
+<div class="tab-panel" id="tab-boss">
+  <div class="section-title">Boss 等級體系</div>
+  <div class="branch" style="margin-bottom:16px">
+    <div class="branch-col">
+      <div class="node n-boss" style="min-width:140px" onclick="showDetail('minorBoss')">
+        <span class="emoji">🟡</span>
+        <div class="label">Minor Boss</div>
+        <div class="desc">Lv.5 · 世界觸發</div>
+      </div>
+    </div>
+    <div class="branch-col">
+      <div class="node n-boss" style="min-width:140px" onclick="showDetail('worldBoss')">
+        <span class="emoji">🔴</span>
+        <div class="label">World Boss</div>
+        <div class="desc">Lv.10 · 需裝備</div>
+      </div>
+    </div>
+    <div class="branch-col">
+      <div class="node n-god" style="min-width:140px" onclick="showDetail('conceptBoss')">
+        <span class="emoji">⚫</span>
+        <div class="label">Concept Boss</div>
+        <div class="desc">Lv.♾️ · Reb≥3可見</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">主要 Boss 列表</div>
+  <table>
+    <tr><th>Boss</th><th>技能</th><th>弱點</th><th>掉落</th><th>出現世界</th></tr>
+    <tr><td>😭《情緒崩壞體》</td><td>連鎖悲傷😢×3</td><td>🤗🎶</td><td>💎共鳴核心</td><td>負面</td></tr>
+    <tr><td>🤬《憤怒聚合體》</td><td>規則破壞✖️🟰</td><td>😎🧐</td><td>🪙過載碎片</td><td>負面</td></tr>
+    <tr><td>🌌《無限回聲》</td><td>♾️🔁無限重置</td><td>Reb≥3才出現</td><td>♾️碎片</td><td>概念層</td></tr>
+    <tr><td>😶‍🌫️《遺忘者》</td><td>技能鎖定</td><td>🔢法則族</td><td>💳維度幣</td><td>記憶裂谷</td></tr>
+    <tr><td>😨《恐慌聚合體》</td><td>Boss率+50%</td><td>😎冷靜</td><td>💵</td><td>不安都市</td></tr>
+    <tr><td>🤯《方向破壞者》</td><td>地圖扭曲</td><td>↔️方向族</td><td>💵</td><td>混亂交叉點</td></tr>
+    <tr><td>🥵《灼熱倦怠體》</td><td>CD倍增</td><td>😅釋壓</td><td>💎</td><td>疲勞沙漠</td></tr>
+    <tr><td>💰《通膨吞噬者》</td><td>商店×2</td><td>🪙清空</td><td>💳</td><td>通膨觸發</td></tr>
+    <tr><td>🎭《機率支配者》</td><td>隨機詛咒</td><td>🧩解謎</td><td>💎</td><td>賭場</td></tr>
+    <tr><td>♾️《仇恨聚合體》</td><td>無限仇恨</td><td>需Reb≥3</td><td>♾️</td><td>仇恨核心</td></tr>
+    <tr><td>🙂《初始守護者》</td><td>保護機制</td><td>無(新手)</td><td>🪙</td><td>誕生草原</td></tr>
+    <tr><td>🥳《慶典之王》</td><td>隨機Buff</td><td>😇淨化</td><td>💵💎</td><td>狂喜劇場</td></tr>
+  </table>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: REBIRTH ═══════════════════════════════════ -->
+<div class="tab-panel" id="tab-rebirth">
+  <div class="section-title">Rebirth 流程</div>
+  <div class="flow-wrap">
+    <div class="node n-neutral" onclick="showDetail('rebCond')">
+      <span class="emoji">🔍</span>
+      <div class="label">達到轉生條件？</div>
+      <div class="desc">世界通關數 · 等級上限 · 特定事件</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+    <div class="node n-rebirth" onclick="showDetail('rebCalc')">
+      <span class="emoji">🧮</span>
+      <div class="label">計算 Rebirth Point</div>
+      <div class="desc">RP = 最高Lv × Boss擊破數</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+    <div class="node n-rebirth" onclick="showDetail('rebKeep')">
+      <span class="emoji">💾</span>
+      <div class="label">保留資產（依Reb次數）</div>
+      <div class="desc">Reb1:🪙20% · Reb3:加💎40% · Reb5+:💳全保留</div>
+    </div>
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-head"></div></div>
+  </div>
+
+  <div style="height:10px"></div>
+  <div class="section-title">Rebirth 等級表</div>
+  <table>
+    <tr><th>次數</th><th>名稱</th><th>解鎖</th><th>特殊效果</th></tr>
+    <tr><td>1</td><td>Rebirth Ⅰ</td><td>技能保留 1</td><td></td></tr>
+    <tr><td>2</td><td>Rebirth Ⅱ</td><td>技能樹分支</td><td>保留🪙💵 30%</td></tr>
+    <tr><td>3</td><td>Rebirth Ⅲ</td><td>Boss 記憶</td><td>可看到概念Boss · 保留💎 40%</td></tr>
+    <tr><td>5</td><td>Rebirth Ⅴ</td><td>♾️碎片</td><td>💳全保留 · 世界「裂縫事件」</td></tr>
+    <tr><td>7</td><td>Eternal</td><td>神級候選</td><td>自動生成神級Boss</td></tr>
+  </table>
+
+  <div style="height:14px"></div>
+  <div class="section-title">RP 使用方式</div>
+  <div class="world-grid">
+    <div class="world-card n-rebirth"><div class="w-title">開局 Lv.3</div><div class="w-rule">消耗 RP</div></div>
+    <div class="world-card n-rebirth"><div class="w-title">解鎖禁用技能</div><div class="w-rule">消耗 RP</div></div>
+    <div class="world-card n-rebirth"><div class="w-title">封印/解封 Boss</div><div class="w-rule">消耗 RP</div></div>
+  </div>
+
+  <div style="height:12px"></div>
+  <div class="node n-neg" style="max-width:420px;margin:0 auto;padding:12px">
+    <div class="label">⚠️ Rebirth 禁忌</div>
+    <div class="desc" style="margin-top:6px;line-height:1.8">
+      Reb ≥ 5 → 世界出現「裂縫事件」<br>
+      Reb ≥ 7 → 自動生成神級 Boss<br>
+      Reb 後世界保留痕跡（規則殘留）
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ TAB: CURRENCY ═══════════════════════════════════ -->
+<div class="tab-panel" id="tab-currency">
+  <div class="section-title">5 種貨幣體系</div>
+  <table>
+    <tr><th>符號</th><th>名稱</th><th>主要來源</th><th>主要用途</th></tr>
+    <tr><td>🪙</td><td>情緒幣（基礎）</td><td>一般敵人 · 正面世界多</td><td>商店 · 基礎升級</td></tr>
+    <tr><td>💵</td><td>世界幣（流通）</td><td>Boss掉落 · 世界事件</td><td>解鎖世界 · 技能樹重置</td></tr>
+    <tr><td>💎</td><td>核心晶幣（稀有）</td><td>World Boss · Reb≥1</td><td>高階技能 · 世界規則微調</td></tr>
+    <tr><td>💳</td><td>維度幣（跨界）</td><td>正負交錯通關 · 謎題</td><td>跨世界交易 · 解鎖隱藏</td></tr>
+    <tr><td>♾️</td><td>無限幣（神級）</td><td>Reb≥5 · 概念Boss</td><td>神級技能 · 解鎖真結局</td></tr>
+  </table>
+
+  <div style="height:14px"></div>
+  <div class="section-title">負面世界專屬機制</div>
+  <div class="world-grid">
+    <div class="world-card" style="border-color:#884422" onclick="showDetail('dropMoney')">
+      <div class="w-title">💀 掉錢機制</div>
+      <div class="w-rule">死亡掉🪙💵 · 😡世界歸零風險</div>
+    </div>
+    <div class="world-card" style="border-color:#884422" onclick="showDetail('inflation')">
+      <div class="w-title">📉 通膨系統</div>
+      <div class="w-rule">刷錢過久→商店漲→黑市出現</div>
+    </div>
+    <div class="world-card" style="border-color:#884422" onclick="showDetail('casino')">
+      <div class="w-title">🎲 賭場系統</div>
+      <div class="w-rule">🪙→💵→💎(極低) · 贏/輸各有後果</div>
+    </div>
+    <div class="world-card" style="border-color:#884422" onclick="showDetail('invest')">
+      <div class="w-title">🏗️ 世界建設</div>
+      <div class="w-rule">投資過多→失控Boss</div>
+    </div>
+    <div class="world-card" style="border-color:#884422" onclick="showDetail('collapse')">
+      <div class="w-title">🔥 經濟崩壞</div>
+      <div class="w-rule">壟斷💎 · 錢太多→錢幣攻擊你</div>
+    </div>
+  </div>
+
+  <div style="height:14px"></div>
+  <div class="section-title">商店等級</div>
+  <table>
+    <tr><th>等級</th><th>商店</th><th>貨幣</th><th>商品</th></tr>
+    <tr><td>Lv.1</td><td>普通商店</td><td>🪙</td><td>基礎道具 · 表情修復</td></tr>
+    <tr><td>Lv.3</td><td>世界商會</td><td>💵</td><td>技能重置 · 世界門票</td></tr>
+    <tr><td>Lv.6</td><td>維度市場</td><td>💳</td><td>跨界道具 · 鏡像交易</td></tr>
+    <tr><td>Lv.10</td><td>禁區黑市</td><td>💎</td><td>Boss裝備 · 封印碎片</td></tr>
+  </table>
+
+  <div style="height:10px"></div>
+  <div class="node n-currency" style="max-width:420px;margin:0 auto;padding:12px">
+    <div class="label">隱藏經濟機制</div>
+    <div class="desc" style="margin-top:6px;line-height:1.8">
+      連續存錢不花 → 世界通膨事件<br>
+      窮到 0 → 觸發救濟 NPC<br>
+      壟斷 💎 → 黑市 Boss 出現<br>
+      掉落公式：世界倍率 × Boss等級 × (1 + Reb×0.1)
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════ DETAIL POPUP ═══════════════════════════════════ -->
+<div class="detail-overlay" id="overlay" onclick="closeDetail(event)">
+  <div class="detail-box" id="detailBox">
+    <span class="detail-close" onclick="closeOverlay()">✕</span>
+    <h3 id="dTitle"></h3>
+    <div id="dBody"></div>
+  </div>
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+const details = {
+  start: {
+    title: '🙂 選擇起源表情',
+    body: `<p>遊戲一開始選擇你的「情緒恆星」，這個選擇決定你的初始傾向。</p>
+      <ul>
+        <li>正向恆星：😀😃😄😁😆🥹😊😇🙂 → 生成世界能力強</li>
+        <li>中性節點：🙂‍↕️😏🤔🙃 → 可隨時切換路線</li>
+        <li>暗影能量：😞😢😡🤬 → 高密度能量，觸發隱藏劇情</li>
+      </ul>`
+  },
+  element: {
+    title: '🌌 元素系統 — 9族',
+    body: `<ul>
+      <li><span class="tag tag-pos">Ⅰ 情緒核心族</span> 決定世界氣候與規則傾向</li>
+      <li><span class="tag tag-neu">Ⅱ 意識思考族</span> 🤗🤔🫣 — 決定NPC自我意識</li>
+      <li><span class="tag tag-neu">Ⅲ 科技文明族</span> 📱💻 — 開啟模擬宇宙/存檔</li>
+      <li><span class="tag tag-rare">Ⅳ 價值資源族</span> 💎💰💳 — 跨世界交易</li>
+      <li><span class="tag tag-neu">Ⅴ 工具創造族</span> 🛠️🔧 — 合成/修補宇宙</li>
+      <li><span class="tag tag-neu">Ⅵ 方向維度族</span> ↔️🔁 — 決定世界形狀/循環</li>
+      <li><span class="tag tag-rare">Ⅶ 數學法則族</span> 0-9️⃣➕♾️ — 加入後宇宙不能亂來</li>
+      <li><span class="tag tag-neg">Ⅷ 權限邊界族</span> ™️©️🔛🔚 — 開關世界/結局判定</li>
+      <li><span class="tag tag-pos">Ⅸ 形態節奏族</span> 〰️🎵🎶 — 音樂宇宙/節奏戰鬥</li>
+    </ul>`
+  },
+  worldSelect: {
+    title: '🌍 選擇世界',
+    body: `<p>根據你的表情等級與 Rebirth 次數，可進入的世界不同。</p>
+      <ul>
+        <li>☀️ 正面世界 ×15：穩定收益，適合累積</li>
+        <li>🌑 負面世界 ×16：高風險高報酬，含特殊機制</li>
+        <li>⚫ 禁區：需 Rebirth ≥ 3</li>
+        <li>隱藏世界：需特定等級觸發</li>
+      </ul>`
+  },
+  posWorld: {
+    title: '☀️ 正面世界探索',
+    body: `<p>穩定環境，適合升級與囤積資源。</p>
+      <ul>
+        <li>主掉：🪙情緒幣 + 💵世界幣</li>
+        <li>❌ 無掉錢懲罰</li>
+        <li>商店價格固定，不通膨</li>
+        <li>Boss 較溫和（如 🙂初始守護者）</li>
+      </ul>`
+  },
+  negWorld: {
+    title: '🌑 負面世界探索',
+    body: `<p>高壓、高能量環境。不是「壞」，只是能量相反。</p>
+      <ul>
+        <li>主掉：💵💎（更高價值）</li>
+        <li>⚠️ 死亡掉錢（某些世界歸零）</li>
+        <li>特殊負面機制：通膨、賭場、崩壞</li>
+        <li>連過3個負面世界 → 解鎖「反轉事件」</li>
+      </ul>`
+  },
+  negEvent: {
+    title: '⚠️ 負面世界風險事件',
+    body: `<ul>
+      <li><b>💀 掉錢</b>：死亡時丟失🪙💵</li>
+      <li><b>📉 通膨</b>：長期刷錢→商店漲→NPC消失→黑市出現</li>
+      <li><b>🎲 賭場</b>：🪙→💵→💎(極低機率) / 輸→世界詛咒</li>
+      <li><b>🏗️ 建設風險</b>：投資過多→失控Boss</li>
+      <li><b>🔥 崩壞事件</b>：壟斷💎 or 錢太多→錢幣會攻擊你</li>
+    </ul>`
+  },
+  levelup: {
+    title: '⬆️ 升級系統',
+    body: `<p>升級不只是加數值，會改變表情的「型態」與「權限」。</p>
+      <p><b>公式：</b>Level Up = 情緒連續度 × 資源 × 法則穩定度</p>
+      <ul>
+        <li>🟢 Lv.0-2 原始態：只能單獨存在</li>
+        <li>🔵 Lv.3-5 覺醒態：解鎖被動技能</li>
+        <li>🟣 Lv.6-9 進化態：可改寫世界規則</li>
+        <li>🔴 Lv.10 傳說態：開關世界特權</li>
+        <li>⚫ Lv.♾️ 神級態：一宇宙唯一</li>
+      </ul>`
+  },
+  hopeTree: {
+    title: '😃 正向技能樹（Hope Tree）',
+    body: `<p>以「回復、淨化、共鳴」為核心的穩定路線。</p>
+      <p><b>分支：</b></p>
+      <ul>
+        <li>😊 回復 → 😇 淨化 → 🌈 世界安定</li>
+        <li>🤗 共鳴 → 🎶 群體增幅</li>
+        <li>😎 冷靜 → 🧐 精準判斷 / 🤓 知識加成</li>
+      </ul>
+      <p><b>效果：</b>世界更穩定 · Boss攻擊延遲 · Rebirth獎勵增加</p>`
+  },
+  rageTree: {
+    title: '😡 暗影技能樹（Rage Tree）',
+    body: `<p>高傷害、高風險路線，容易引發世界崩壞但稀有掉落多。</p>
+      <ul>
+        <li>😤 蓄力 → 🤬 爆發 → ☄️ 世界破壞</li>
+        <li>😫 過載 → 🤯 混亂 → 🌪️ 規則扭曲</li>
+      </ul>
+      <p><b>效果：</b>高傷害 · 世界容易崩壞 · Boss掉稀有物</p>`
+  },
+  mindTree: {
+    title: '🤔 中立技能樹（Mind Tree）',
+    body: `<p>靈活路線，可隨時切換方向，解鎖隱藏內容。</p>
+      <ul>
+        <li>🤔 思考 → 🫣 未知 / 🧩 解謎</li>
+        <li>😏 選擇 → ↔️ 路線切換</li>
+      </ul>
+      <p><b>效果：</b>可隨時重配技能 · 解鎖隱藏Boss · 進入未知世界</p>`
+  },
+  boss: {
+    title: '👹 Boss 系統',
+    body: `<p>Boss不是敵人，是「失控的表情能量」。</p>
+      <ul>
+        <li>🟡 Minor Boss Lv.5：一般世界觸發</li>
+        <li>🔴 World Boss Lv.10：需足夠裝備</li>
+        <li>⚫ Concept Boss Lv.♾️：只有Reb≥3才看得見</li>
+      </ul>`
+  },
+  bossWin: {
+    title: '✅ Boss 勝利獎勵',
+    body: `<ul>
+      <li>💎 核心晶幣（稀有）</li>
+      <li>特殊裝備與技能</li>
+      <li>世界規則改變 → 解鎖新區域</li>
+      <li>Concept Boss → ♾️碎片</li>
+    </ul>`
+  },
+  bossDie: {
+    title: '💀 死亡懲罰',
+    body: `<ul>
+      <li>負面世界：掉落🪙💵（某些歸零）</li>
+      <li>正面世界：輕微懲罰</li>
+      <li>可使用 💳 維度幣提前撤退</li>
+    </ul>`
+  },
+  retry: { title: '🔄 重試策略', body: `<ul><li>消耗資源重試</li><li>切換技能樹路線</li><li>使用 💳 撤退保留資源</li></ul>` },
+  worldChange: { title: '🌀 世界規則改變', body: `<p>擊敗Boss後，當前世界規則可能永久改變，解鎖隱藏路線或觸發新事件。</p>` },
+  rebirth: {
+    title: '♻️ Rebirth 轉生',
+    body: `<p>Rebirth不是重來，而是帶著「世界痕跡」轉生。</p>
+      <p><b>RP計算：</b>最高Lv × Boss擊破數</p>
+      <ul>
+        <li>Reb1：保留1個技能</li>
+        <li>Reb3：保留Boss記憶，可看到概念Boss</li>
+        <li>Reb5：獲得♾️碎片，世界出現裂縫</li>
+        <li>Reb7：Eternal，神級候選</li>
+      </ul>`
+  },
+  reb1: { title: 'Rebirth Ⅰ～Ⅱ', body: `<ul><li>保留1個技能</li><li>保留🪙 20%（Reb1）/ 🪙💵 30%（Reb2）</li><li>技能樹分支解鎖</li></ul>` },
+  reb3: { title: 'Rebirth Ⅲ～Ⅴ', body: `<ul><li>Boss記憶：可記住Boss弱點</li><li>Reb5：獲得♾️碎片</li><li>💳維度幣完全保留</li><li>世界「裂縫事件」觸發</li></ul>` },
+  eternal: { title: '👑 Eternal（永恆態）', body: `<p>Reb≥7，成為「神級候選」。</p><ul><li>自動生成神級Boss對抗你</li><li>可使用♾️幣改寫規則</li><li>距離真結局只差一步</li></ul>` },
+  hidden: { title: '😶‍🌫️ 隱藏世界', body: `<ul><li>😶‍🌫️【空白世界】：Lv.8解鎖</li><li>🙃【反向宇宙】：Lv.9，正負宇宙翻轉</li><li>特殊條件才能進入，有獨特機制</li></ul>` },
+  godLevel: { title: '♾️ 神級態', body: `<p>一個宇宙只能存在 1 個神級表情。出現即改寫全部規則，常被 ®️ 封印。</p><ul><li>🙂 + ♾️ + ™️ → 👑</li><li>😡 + ♾️ + 🔥 → ☄️</li><li>😢 + ♾️ + 🎶 → 🌌</li></ul>` },
+  ending: {
+    title: '🌌 結局分歧',
+    body: `<ul>
+      <li>🌈 <b>正向結局</b>：Hope Tree最終 + 正面世界完成</li>
+      <li>🌑 <b>暗影結局</b>：Rage Tree最終 + 暗影Boss擊敗</li>
+      <li>♾️ <b>真結局</b>：需要 ♾️ 無限幣 · 正負平衡通關</li>
+    </ul>`
+  },
+  rebCond: { title: '轉生條件', body: `<ul><li>世界通關數達標</li><li>等級達到當前上限</li><li>特定事件觸發（如無限Boss)</li></ul>` },
+  rebCalc: { title: 'RP 計算', body: `<p>RP = 上一輪最高 Lv × Boss擊破數</p><p>RP可用於：開局Lv.3、解鎖禁用技能、封印/解封Boss</p>` },
+  rebKeep: { title: '保留資產規則', body: `<table><tr><th>次數</th><th>保留</th></tr><tr><td>0</td><td>全清空</td></tr><tr><td>1</td><td>🪙 20%</td></tr><tr><td>2</td><td>🪙💵 30%</td></tr><tr><td>3</td><td>🪙💵💎 40%</td></tr><tr><td>5+</td><td>💳 全保留</td></tr></table>` },
+  minorBoss: { title: '🟡 Minor Boss (Lv.5)', body: `<p>一般世界觸發，是初學者的第一道關卡。難度適中，掉落🪙💵。</p>` },
+  worldBoss: { title: '🔴 World Boss (Lv.10)', body: `<p>需要足夠裝備才能挑戰。掉落💎核心晶幣與稀有道具。</p>` },
+  conceptBoss: { title: '⚫ Concept Boss (Lv.♾️)', body: `<p>只有 Rebirth ≥ 3 次的玩家才能看見。擊敗後獲得♾️碎片。</p><p>代表：🌌《無限回聲》— 技能♾️🔁無限重置</p>` },
+  dropMoney: { title: '💀 掉錢機制', body: `<ul><li>死亡掉落🪙💵（💎不直接掉但可能被封印）</li><li>😫😩世界：掉落量×2</li><li>😡🤬世界：直接歸零風險</li></ul>` },
+  inflation: { title: '📉 通膨系統', body: `<p>觸發：同一負面世界刷錢過久 / 長期不消費</p><ul><li>商店漲價</li><li>NPC消失</li><li>黑市出現</li><li>Boss：💰《通膨吞噬者》</li></ul>` },
+  casino: { title: '🎲 賭場系統', body: `<p>只在負面世界出現。</p><ul><li>🪙→💵（中等機率）</li><li>💵→💎（極低機率）</li><li>贏：世界短暫祝福</li><li>輸：世界詛咒</li><li>Boss：🎭《機率支配者》</li></ul>` },
+  invest: { title: '🏗️ 世界建設（黑暗版）', body: `<ul><li>💵投資→掉落率提高</li><li>💎投資→改變世界規則</li><li>💳投資→穩定世界</li><li>⚠️ 投資過多→世界失控Boss</li></ul>` },
+  collapse: { title: '🔥 經濟崩壞事件', body: `<p>觸發條件：壟斷💎 / 錢太多 / Reb≥3</p><ul><li>全世界價格隨機</li><li>商店變成Boss</li><li>錢幣會「攻擊你」</li></ul>` },
+};
+
+function showDetail(key) {
+  const d = details[key];
+  if (!d) return;
+  document.getElementById('dTitle').textContent = d.title;
+  document.getElementById('dBody').innerHTML = d.body;
+  document.getElementById('overlay').classList.add('open');
+}
+function closeDetail(e) {
+  if (e.target === document.getElementById('overlay')) closeOverlay();
+}
+function closeOverlay() {
+  document.getElementById('overlay').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOverlay(); });
+</script>
+</body>
+</html>
