@@ -222,9 +222,8 @@ function startBigBang() {
   document.getElementById('message').textContent='';
   document.getElementById('tooltip').style.display='none';
   document.getElementById('energy-bar').style.display='none';
-  // 直接進入世界層（跳過動畫）
-  gameState='world';
-  enterWorldLayer();
+  bigBang=true; bbPhase=0;
+  gameState='bigbang';
 }
 function drawBigBang() {
   drawOriginLayer(); bbPhase+=0.012;
